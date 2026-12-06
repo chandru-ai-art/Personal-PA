@@ -175,3 +175,4 @@ Open `http://localhost:8080` in Chrome/Edge/Firefox.
 - **`access_denied` during OAuth:** Add your email under **OAuth consent screen → Test users**.
 - **`origin_mismatch`:** Ensure `https://USERNAME.github.io` (without trailing slash or repository path) is in **Authorized JavaScript origins**.
 - **Notifications:** Scheduled reminders run while the Personal PA tab is open; as a static GitHub Pages PWA with no backend push server, reminders cannot fire when the browser is closed.
+# Personal-PA
