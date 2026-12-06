@@ -2,8 +2,8 @@
  * Centralized Cloud Synchronization Engine (Google Sheets Primary + Drive Backups):
  * - Immediate IndexedDB load; non-blocking background Sheets sync
  * - Batch read & batch write to Google Sheets API v4 ("Personal PA Database")
- * - Conflict detection via spreadsheet modifiedTime + per-record timestamps
- * - Retry with exponential backoff, offline queuing, visibility/periodic sync
+ * - Safe snapshot tracking so concurrent edits during an active request are never lost
+ * - Sequential multi-collection conflict queue & placeholder-safe settings sync
  */
 import { APP_CONFIG } from '../config.js';
 import { COLLECTIONS, SYNCABLE_COLLECTIONS } from '../utils/constants.js';
@@ -20,12 +20,16 @@ import { formatRelativeTime, nowIso } from '../utils/dates.js';
 import { closeDialog, openModal } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
 
+const MAX_CHAINED_FOLLOWUP_PASSES = 5;
+
 class SyncManager {
   constructor() {
     this.state = 'disconnected'; // synced | syncing | offline | pending | error | reconnect_required | conflict | disconnected
     this.lastSyncedAt = null;
     this.lastError = null;
     this.isSyncRunning = false;
+    this.resyncRequested = false;
+    this.followUpPassCount = 0;
     this.retryCount = 0;
     this.periodicTimer = null;
 
@@ -41,7 +45,11 @@ class SyncManager {
     storage.onMutate(() => {
       this.updatePendingBadge();
       if (navigator.onLine && googleAuth.isSignedIn()) {
-        this.setState('pending');
+        if (!this.isSyncRunning) {
+          this.setState('pending');
+        } else {
+          this.resyncRequested = true;
+        }
         this.debouncedFlush();
       } else {
         this.refreshStateFromEnvironment();
@@ -170,8 +178,11 @@ class SyncManager {
     return this.syncNow();
   }
 
-  async syncNow({ forcePullMerge = false, showSuccessToast = false } = {}) {
-    if (this.isSyncRunning) return;
+  async syncNow({ forcePullMerge = false, showSuccessToast = false, forcePushRestore = false } = {}) {
+    if (this.isSyncRunning) {
+      this.resyncRequested = true;
+      return;
+    }
     if (!navigator.onLine) {
       this.setState('offline');
       return;
@@ -182,13 +193,21 @@ class SyncManager {
     }
 
     this.isSyncRunning = true;
+    this.resyncRequested = false;
+    this.debouncedFlush.cancel();
     this.setState('syncing', null);
+
+    let needFollowUp = false;
 
     try {
       const manifest = await sheetsService.ensureSpreadsheet();
       const spreadsheetId = manifest.spreadsheetId;
       const driveMeta = await driveApi.getFileMetadata(spreadsheetId);
-      const pending = await storage.getPendingSyncCollections();
+
+      // Capture exact pending queue snapshot (seq & updatedAt) before reading local records
+      const pendingEntries = await storage.getPendingSyncEntries();
+      const pendingMap = new Map(pendingEntries.map((e) => [e.collection, e]));
+      const pending = pendingEntries.map((e) => e.collection);
 
       const remoteChanged = Boolean(
         manifest.lastKnownModifiedTime &&
@@ -196,14 +215,14 @@ class SyncManager {
         manifest.lastKnownModifiedTime !== driveMeta.modifiedTime
       );
 
-      // Batch read all 10 tabs in ONE HTTP request whenever initial sync, remote changed, or forced pull
       let remoteTabs = null;
-      if (forcePullMerge || remoteChanged || pending.length > 0) {
+      if (forcePullMerge || forcePushRestore || remoteChanged || pending.length > 0) {
         remoteTabs = await sheetsService.batchReadAllTabs(spreadsheetId);
       }
 
       const collectionsToWrite = {};
       const existingRowCounts = {};
+      const snapshotQueueMeta = {};
       let conflictTriggered = false;
 
       for (const col of SYNCABLE_COLLECTIONS) {
@@ -212,9 +231,17 @@ class SyncManager {
         const remoteRecords = remoteInfo?.records || [];
         existingRowCounts[col] = remoteInfo?.rawRowCount || 0;
 
-        const isDirty = pending.includes(col);
+        const queueEntry = pendingMap.get(col);
+        const isDirty = Boolean(queueEntry);
 
-        if (remoteChanged && isDirty && !forcePullMerge && col !== COLLECTIONS.ACTIVITY_LOG && col !== COLLECTIONS.SYNC_METADATA) {
+        if (
+          remoteChanged &&
+          isDirty &&
+          !forcePullMerge &&
+          !forcePushRestore &&
+          col !== COLLECTIONS.ACTIVITY_LOG &&
+          col !== COLLECTIONS.SYNC_METADATA
+        ) {
           conflictTriggered = true;
           conflictManager.registerConflict(col, {
             collection: col,
@@ -223,32 +250,44 @@ class SyncManager {
             remoteRecords,
             remoteModifiedTime: driveMeta.modifiedTime,
             existingRowCount: existingRowCounts[col],
-          });
-          conflictManager.promptConflictResolution({
-            collection: col,
-            localCount: localRecords.length,
-            remoteCount: remoteRecords.length,
-            onResolve: async (strategy) => {
-              await this.resolveConflict(col, strategy);
-            },
+            queueSeq: queueEntry.seq,
+            queueUpdatedAt: queueEntry.updatedAt,
           });
           continue;
         }
 
-        if (forcePullMerge || remoteChanged || (remoteRecords.length > 0 && localRecords.length === 0)) {
+        // Special protection for SETTINGS placeholder defaults on a clean second device
+        if (col === COLLECTIONS.SETTINGS && !forcePushRestore) {
+          const localPrefs = localRecords.find((r) => r.id === 'user_preferences');
+          const remotePrefs = remoteRecords.find((r) => r.id === 'user_preferences');
+          const localIsPlaceholder = Boolean(localPrefs?.isDefaultPlaceholder) && !isDirty;
+
+          if (localIsPlaceholder && remotePrefs) {
+            const cleanRemote = remoteRecords.map((r) => ({ ...r, isDefaultPlaceholder: false }));
+            await storage.replaceCollectionFromCloud(col, cleanRemote);
+            continue;
+          }
+        }
+
+        if (forcePushRestore && isDirty) {
+          collectionsToWrite[col] = localRecords;
+          snapshotQueueMeta[col] = queueEntry;
+        } else if (forcePullMerge || remoteChanged || (remoteRecords.length > 0 && localRecords.length === 0)) {
           const merged = conflictManager.mergeRecords(localRecords, remoteRecords);
           await storage.replaceCollectionFromCloud(col, merged);
+          // Re-restore dirty state if local was edited concurrently during replace
           const needsPush = isDirty || !remoteInfo?.hasHeader || merged.length !== remoteRecords.length;
           if (needsPush) {
             collectionsToWrite[col] = merged;
+            if (queueEntry) snapshotQueueMeta[col] = queueEntry;
           }
         } else if (isDirty || !remoteInfo?.hasHeader) {
           collectionsToWrite[col] = localRecords;
+          if (queueEntry) snapshotQueueMeta[col] = queueEntry;
         }
       }
 
-      // Write Sync_Metadata snapshot rows for visibility inside spreadsheet
-      if (Object.keys(collectionsToWrite).length > 0 || forcePullMerge) {
+      if (Object.keys(collectionsToWrite).length > 0 || forcePullMerge || forcePushRestore) {
         const deviceId = getOrCreateDeviceId();
         const ts = nowIso();
         const metaRows = [];
@@ -273,8 +312,18 @@ class SyncManager {
         collectionsToWrite[COLLECTIONS.SYNC_METADATA] = metaRows;
 
         await sheetsService.batchWriteCollections(spreadsheetId, collectionsToWrite, existingRowCounts);
+
+        // Clear dirty ONLY for entries unmodified since snapshot was captured!
         for (const col of Object.keys(collectionsToWrite)) {
-          await storage.clearDirty(col);
+          const qMeta = snapshotQueueMeta[col];
+          if (qMeta) {
+            const cleared = await storage.clearDirtyIfUnmodified(col, qMeta.seq, qMeta.updatedAt);
+            if (!cleared) needFollowUp = true;
+          } else {
+            // Do not wipe a queue item created during the in-flight request if collection wasn't dirty at start
+            const currentEntry = await idb.get('sync_queue', col);
+            if (currentEntry) needFollowUp = true;
+          }
         }
       } else {
         manifest.lastKnownModifiedTime = driveMeta.modifiedTime;
@@ -287,16 +336,23 @@ class SyncManager {
 
       if (conflictTriggered || conflictManager.getAllConflicts().length > 0) {
         this.setState('conflict', 'Resolve conflict to finish syncing.');
+        conflictManager.showNextConflict((col, strategy) => this.resolveConflict(col, strategy));
       } else {
-        this.setState('synced', null);
-        // Trigger non-blocking daily Drive backup check after clean sync
-        backupManager.maybeRunDailyBackup().catch((e) => console.warn('Daily backup skipped:', e));
-        if (showSuccessToast) {
-          showToast({
-            title: 'Google Sheets Synced',
-            message: 'Personal PA Database synchronized across all 10 tabs.',
-            type: 'success',
-          });
+        const stillPending = await storage.getPendingSyncCollections();
+        if (stillPending.length > 0 || this.resyncRequested) {
+          needFollowUp = true;
+          this.setState('pending');
+        } else {
+          this.followUpPassCount = 0;
+          this.setState('synced', null);
+          backupManager.maybeRunDailyBackup().catch((e) => console.warn('Daily backup skipped:', e));
+          if (showSuccessToast) {
+            showToast({
+              title: 'Google Sheets Synced',
+              message: 'Personal PA Database synchronized across all 10 tabs.',
+              type: 'success',
+            });
+          }
         }
       }
     } catch (err) {
@@ -304,6 +360,19 @@ class SyncManager {
       if (forcePullMerge) throw err;
     } finally {
       this.isSyncRunning = false;
+      if (
+        (needFollowUp || this.resyncRequested) &&
+        navigator.onLine &&
+        googleAuth.isSignedIn() &&
+        conflictManager.getAllConflicts().length === 0 &&
+        this.followUpPassCount < MAX_CHAINED_FOLLOWUP_PASSES
+      ) {
+        this.followUpPassCount += 1;
+        this.resyncRequested = false;
+        queueMicrotask(() => {
+          this.syncNow().catch((err) => console.error('Follow-up sync error:', err));
+        });
+      }
     }
   }
 
@@ -327,12 +396,27 @@ class SyncManager {
           { [collection]: conflict.existingRowCount || 0 }
         );
       }
-      await storage.clearDirty(collection);
+
+      if (conflict.queueSeq !== undefined) {
+        await storage.clearDirtyIfUnmodified(collection, conflict.queueSeq, conflict.queueUpdatedAt);
+      } else {
+        await storage.clearDirty(collection);
+      }
+
       conflictManager.clearConflict(collection);
       await this.recordLastSynced();
       await this.updatePendingBadge();
-      this.setState('synced', null);
-      showToast({ title: 'Conflict resolved', message: `${collection} synchronized safely.`, type: 'success' });
+
+      if (conflictManager.getAllConflicts().length > 0) {
+        this.setState('conflict', `${conflictManager.getAllConflicts().length} conflict(s) remaining.`);
+      } else {
+        const pending = await storage.getPendingSyncCollections();
+        this.setState(pending.length > 0 ? 'pending' : 'synced', null);
+        showToast({ title: 'Conflicts resolved', message: 'All conflicted collections synchronized safely.', type: 'success' });
+        if (pending.length > 0) {
+          queueMicrotask(() => this.syncNow());
+        }
+      }
     } catch (err) {
       this.handleSyncFailure(err);
     }
@@ -407,7 +491,19 @@ class SyncManager {
       el('button', { className: 'btn btn-secondary', type: 'button', textContent: 'Close', onClick: closeDialog }),
     ];
 
-    if (googleAuth.reconnectRequired || !googleAuth.isSignedIn()) {
+    if (conflictManager.getAllConflicts().length > 0) {
+      buttons.push(
+        el('button', {
+          className: 'btn btn-primary',
+          type: 'button',
+          textContent: `Resolve Conflicts (${conflictManager.getAllConflicts().length})`,
+          onClick: () => {
+            closeDialog();
+            conflictManager.showNextConflict((col, strategy) => this.resolveConflict(col, strategy));
+          },
+        })
+      );
+    } else if (googleAuth.reconnectRequired || !googleAuth.isSignedIn()) {
       buttons.push(
         el('button', {
           className: 'btn btn-primary',

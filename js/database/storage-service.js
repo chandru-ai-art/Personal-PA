@@ -14,6 +14,7 @@ import { validateRecord } from '../utils/validation.js';
 class StorageService {
   constructor() {
     this.syncHooks = [];
+    this.mutationSeq = 0;
   }
 
   onMutate(fn) {
@@ -26,7 +27,11 @@ class StorageService {
         detail: { collection, action, record },
       })
     );
-    if (SYNCABLE_COLLECTIONS.includes(collection)) {
+    if (
+      action !== 'cloud_refresh' &&
+      action !== 'clear' &&
+      SYNCABLE_COLLECTIONS.includes(collection)
+    ) {
       for (const hook of this.syncHooks) {
         try {
           hook(collection, action, record);
@@ -87,6 +92,7 @@ class StorageService {
       ...current,
       ...patch,
       id: 'user_preferences',
+      isDefaultPlaceholder: false,
       updatedAt: nowIso(),
       deleted: false,
       deletedAt: null,
@@ -291,9 +297,11 @@ class StorageService {
   async markDirty(collection) {
     const existing = await idb.get('sync_queue', collection);
     const ts = nowIso();
+    this.mutationSeq += 1;
     await idb.put('sync_queue', {
       id: collection,
       collection,
+      seq: this.mutationSeq,
       queuedAt: existing?.queuedAt || ts,
       updatedAt: ts,
       attempts: existing?.attempts || 0,
@@ -302,6 +310,20 @@ class StorageService {
 
   async clearDirty(collection) {
     await idb.delete('sync_queue', collection);
+  }
+
+  async clearDirtyIfUnmodified(collection, expectedSeq, expectedUpdatedAt) {
+    const entry = await idb.get('sync_queue', collection);
+    if (!entry) return true;
+    if (entry.seq === expectedSeq && entry.updatedAt === expectedUpdatedAt) {
+      await idb.delete('sync_queue', collection);
+      return true;
+    }
+    return false;
+  }
+
+  async getPendingSyncEntries() {
+    return idb.getAll('sync_queue');
   }
 
   async getPendingSyncCollections() {
@@ -354,6 +376,7 @@ class StorageService {
     const ts = nowIso();
     await idb.put(COLLECTIONS.SETTINGS, {
       ...DEFAULT_PREFERENCES,
+      isDefaultPlaceholder: true,
       createdAt: ts,
       updatedAt: ts,
       deletedAt: null,

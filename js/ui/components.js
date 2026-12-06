@@ -39,7 +39,7 @@ export function buildSelect(id, options, selectedValue) {
   return select;
 }
 
-export function renderSystemBanner({ id, variant = 'info', text, actionLabel, onAction, dismissible = false }) {
+export function renderSystemBanner({ id, variant = 'info', text, actionLabel, onAction, dismissible = false, onDismiss = null }) {
   const slot = document.getElementById('system-banner-slot');
   if (!slot) return;
   const existing = document.getElementById(id);
@@ -56,7 +56,10 @@ export function renderSystemBanner({ id, variant = 'info', text, actionLabel, on
             className: 'icon-btn',
             type: 'button',
             'aria-label': 'Dismiss banner',
-            onClick: () => banner.remove(),
+            onClick: () => {
+              banner.remove();
+              if (onDismiss) onDismiss();
+            },
           }, createIcon('x', 14))
         : null,
     ]),

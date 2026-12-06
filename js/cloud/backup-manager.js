@@ -2,12 +2,15 @@
  * Backup & Recovery Manager:
  * - Stores local snapshots in IndexedDB and uploads JSON backups to Google Drive "Personal-PA-Backups"
  * - Daily automatic backup (at most once per day, avoiding duplicates)
- * - Manual backup, restore with confirmation, JSON export, and validated untrusted JSON import
+ * - Intentional backup restoration with full validation, pre-restore safety backup,
+ *   deletion tombstones for excluded records, and cloud synchronization
  */
 import { APP_CONFIG } from '../config.js';
+import { COLLECTIONS, SYNCABLE_COLLECTIONS } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { idb } from '../database/indexeddb.js';
 import { googleAuth } from '../auth/google-auth.js';
+import { sheetsService } from '../services/sheets-service.js';
 import * as driveApi from './drive-api.js';
 import { driveFiles } from './drive-files.js';
 import { downloadJsonFile, el, generateId } from '../utils/helpers.js';
@@ -91,7 +94,6 @@ class BackupManager {
 
     await idb.put('backups', record);
 
-    // Keep latest 20 local snapshots
     const all = await this.listBackups();
     if (all.length > 20) {
       for (const old of all.slice(20)) {
@@ -110,7 +112,6 @@ class BackupManager {
     const lastDailyMeta = await idb.get('sync_meta', 'last_daily_backup');
     if (lastDailyMeta?.dateKey === today) return null;
 
-    // Only back up automatically if there is at least some user data
     const allCols = await storage.exportAllCollections({ includeDeleted: false });
     const total = Object.entries(allCols)
       .filter(([k]) => !['settings', 'activity_log', 'sync_metadata'].includes(k))
@@ -136,18 +137,96 @@ class BackupManager {
     showToast({ title: 'Exported JSON', message: 'Full Personal PA backup downloaded.', type: 'success' });
   }
 
-  async restoreBackupById(backupId) {
+  /**
+   * Intentional recovery:
+   * - Saves safety backup of current state
+   * - Bumps restored records' updatedAt to recovery timestamp
+   * - Creates deletion tombstones for local & cloud records absent from the restored snapshot
+   * - Forces immediate cloud sync when online so excluded records do not resurrect
+   */
+  async applyValidatedRestore(validatedCollections) {
+    await this.createBackup({ reason: 'pre-restore-safety', uploadToDrive: false });
+
+    const restoreTs = nowIso();
+
+    // Also inspect cloud records if online & signed in so excluded cloud-only records get tombstoned
+    let remoteTabs = null;
+    if (navigator.onLine && googleAuth.isSignedIn()) {
+      try {
+        const manifest = await sheetsService.getManifest();
+        if (manifest.spreadsheetId) {
+          remoteTabs = await sheetsService.batchReadAllTabs(manifest.spreadsheetId);
+        }
+      } catch {
+        // Offline / unreachable; local tombstones + restoreTs still protect recovery
+      }
+    }
+
+    for (const col of SYNCABLE_COLLECTIONS) {
+      if (col === COLLECTIONS.SYNC_METADATA) continue;
+
+      const restoredRaw = Array.isArray(validatedCollections[col]) ? validatedCollections[col] : [];
+      const restoredIds = new Set(restoredRaw.map((r) => r.id));
+
+      const normalizedRestored = restoredRaw.map((r) => ({
+        ...r,
+        ...(col === COLLECTIONS.SETTINGS ? { isDefaultPlaceholder: false } : {}),
+        updatedAt: restoreTs,
+        deleted: false,
+        deletedAt: null,
+      }));
+
+      // Gather all currently known local + remote records for this collection
+      const localAll = await storage.getAll(col, { includeDeleted: true });
+      const remoteAll = remoteTabs?.[col]?.records || [];
+      const knownExcludedMap = new Map();
+
+      for (const existing of [...localAll, ...remoteAll]) {
+        if (!existing?.id || restoredIds.has(existing.id)) continue;
+        if (!knownExcludedMap.has(existing.id)) {
+          knownExcludedMap.set(existing.id, {
+            ...existing,
+            deleted: true,
+            deletedAt: restoreTs,
+            updatedAt: restoreTs,
+          });
+        }
+      }
+
+      const finalRows = [...normalizedRestored, ...knownExcludedMap.values()];
+      await storage.replaceCollectionFromCloud(col, finalRows);
+      await storage.markDirty(col);
+    }
+
+    if (navigator.onLine && googleAuth.isSignedIn()) {
+      const { syncManager } = await import('./sync-manager.js');
+      await syncManager.syncNow({ forcePushRestore: true });
+    }
+  }
+
+  async restoreBackupById(backupId, { confirm = false } = {}) {
     const bkp = await idb.get('backups', backupId);
-    if (!bkp?.snapshot?.collections) {
+    if (!bkp?.snapshot) {
       throw new Error('Backup data is missing or corrupted.');
     }
     const validation = validateImportPayload(bkp.snapshot);
     if (!validation.valid) {
       throw new Error(`Backup validation failed: ${validation.errors.slice(0, 2).join(' ')}`);
     }
-    await this.createBackup({ reason: 'pre-restore-safety', uploadToDrive: false });
-    await storage.importCollections(validation.collections, { mode: 'replace' });
+
+    if (confirm) {
+      const ok = await confirmDialog({
+        title: 'Confirm Backup Restoration',
+        message: 'Restoring this backup will replace current records and mark newer excluded items as deleted in Google Sheets (a safety snapshot will be created first). Continue?',
+        confirmLabel: 'Restore Backup',
+        danger: true,
+      });
+      if (!ok) return false;
+    }
+
+    await this.applyValidatedRestore(validation.collections);
     showToast({ title: 'Backup restored', message: 'Workspace restored from validated snapshot.', type: 'success' });
+    return true;
   }
 
   async restoreFromDriveFileId(fileId) {
@@ -158,15 +237,14 @@ class BackupManager {
     }
     const ok = await confirmDialog({
       title: 'Confirm Cloud Backup Restore',
-      message: 'Restoring this cloud backup will replace current workspace records (a local safety snapshot will be created first). Continue?',
+      message: 'Restoring this cloud backup will replace current workspace records and mark excluded items as deleted in Google Sheets (a local safety snapshot will be created first). Continue?',
       confirmLabel: 'Restore Backup',
       danger: true,
     });
     if (!ok) return false;
 
-    await this.createBackup({ reason: 'pre-restore-safety', uploadToDrive: false });
-    await storage.importCollections(validation.collections, { mode: 'replace' });
-    showToast({ title: 'Cloud backup restored', message: 'Data restored and queued for Sheets sync.', type: 'success' });
+    await this.applyValidatedRestore(validation.collections);
+    showToast({ title: 'Cloud backup restored', message: 'Data restored and synchronized with Google Sheets.', type: 'success' });
     return true;
   }
 
@@ -196,7 +274,7 @@ class BackupManager {
 
     const modeSelect = el('select', { className: 'form-select', id: 'import-mode-select' }, [
       el('option', { value: 'merge', textContent: 'Merge with existing data (Recommended)' }),
-      el('option', { value: 'replace', textContent: 'Replace all existing collections' }),
+      el('option', { value: 'replace', textContent: 'Replace all existing collections (Full Restore)' }),
     ]);
 
     const content = el('div', { style: 'display:flex;flex-direction:column;gap:12px;' }, [
@@ -230,8 +308,12 @@ class BackupManager {
           onClick: async () => {
             const mode = modeSelect.value;
             closeDialog();
-            await this.createBackup({ reason: 'pre-import-safety', uploadToDrive: true });
-            await storage.importCollections(validation.collections, { mode });
+            if (mode === 'replace') {
+              await this.applyValidatedRestore(validation.collections);
+            } else {
+              await this.createBackup({ reason: 'pre-import-safety', uploadToDrive: true });
+              await storage.importCollections(validation.collections, { mode: 'merge' });
+            }
             showToast({ title: 'Import complete', message: `Imported using ${mode} mode.`, type: 'success' });
             if (onComplete) onComplete();
           },

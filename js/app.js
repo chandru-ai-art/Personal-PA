@@ -67,6 +67,13 @@ function updateSystemBanners() {
       actionLabel: 'Configure',
       onAction: () => router.navigate('settings', { tab: 'account' }),
       dismissible: true,
+      onDismiss: () => {
+        try {
+          localStorage.setItem('ppa_hide_setup_banner', '1');
+        } catch {
+          // ignore
+        }
+      },
     });
   } else {
     clearSystemBanner('banner-setup');
@@ -149,8 +156,14 @@ async function bootstrap() {
   router.register('analytics', async (c, p) => (await import('./modules/analytics.js')).renderAnalyticsModule(c, p));
   router.register('settings', async (c, p) => (await import('./modules/settings.js')).renderSettingsModule(c, p));
 
-  window.addEventListener('data:changed', () => {
+  window.addEventListener('data:changed', async (e) => {
     refreshGlobalBadges();
+    if (e?.detail?.collection === COLLECTIONS.SETTINGS && e?.detail?.action === 'cloud_refresh') {
+      const updatedPrefs = await storage.getPreferences();
+      if (updatedPrefs.theme) themeManager.applyTheme(updatedPrefs.theme);
+      if (updatedPrefs.accentColor) themeManager.applyAccent(updatedPrefs.accentColor);
+      if (router.currentRoute === 'settings') router.render();
+    }
   });
   window.addEventListener('online', updateSystemBanners);
   window.addEventListener('offline', updateSystemBanners);

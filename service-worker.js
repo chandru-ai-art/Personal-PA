@@ -69,7 +69,27 @@ function resolveScopedUrls(paths) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(resolveScopedUrls(RELATIVE_ASSETS)))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const urls = resolveScopedUrls(RELATIVE_ASSETS);
+      try {
+        await cache.addAll(urls);
+      } catch (err) {
+        const results = await Promise.allSettled(
+          urls.map(async (u) => {
+            const res = await fetch(u, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            await cache.put(u, res);
+          })
+        );
+        const failed = results
+          .map((r, i) => (r.status === 'rejected' ? `${urls[i]} (${r.reason?.message || r.reason})` : null))
+          .filter(Boolean);
+        console.error('Service Worker install failed for asset(s):', failed);
+        if (failed.length > 0) {
+          throw new Error(`Service Worker failed to cache ${failed.length} asset(s): ${failed[0]}`);
+        }
+      }
+    })
   );
   self.skipWaiting();
 });

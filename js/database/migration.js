@@ -216,12 +216,13 @@ export async function runMigrations() {
   await idb.open();
   getOrCreateDeviceId();
 
-  // Ensure default preferences record exists
+  // Ensure default preferences record exists (flagged as placeholder so cloud settings win on first sync)
   const existingPrefs = await idb.get(COLLECTIONS.SETTINGS, 'user_preferences');
   if (!existingPrefs) {
     const ts = nowIso();
     await idb.put(COLLECTIONS.SETTINGS, {
       ...DEFAULT_PREFERENCES,
+      isDefaultPlaceholder: true,
       createdAt: ts,
       updatedAt: ts,
       deletedAt: null,

@@ -12,7 +12,7 @@ export const APP_CONFIG = {
   DB_VERSION: 2,
 
   // Public Google OAuth 2.0 Web Client ID (safe for static frontend; never store client secrets)
-  GOOGLE_CLIENT_ID: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+  GOOGLE_CLIENT_ID: '732062625399-t54pbjgo4b8rhajk7air0fsur562r1j3.apps.googleusercontent.com',
 
   // Minimum required OAuth scopes:
   // drive.file grants access ONLY to the spreadsheet and backup folder/files created by this app,

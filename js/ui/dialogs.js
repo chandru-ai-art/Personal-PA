@@ -17,20 +17,22 @@ export function closeDialog() {
   root.hidden = true;
 }
 
-export function openModal({ title, content, footerButtons = [], size = 'md', onClose = null }) {
+export function openModal({ title, content, footerButtons = [], size = 'md', dismissible = true, onClose = null }) {
   closeDialog();
   const root = document.getElementById('modal-root');
   if (!root) return;
 
-  const closeBtn = el('button', {
-    className: 'icon-btn',
-    type: 'button',
-    'aria-label': 'Close dialog',
-    onClick: () => {
-      closeDialog();
-      if (onClose) onClose();
-    },
-  }, createIcon('x', 16));
+  const closeBtn = dismissible
+    ? el('button', {
+        className: 'icon-btn',
+        type: 'button',
+        'aria-label': 'Close dialog',
+        onClick: () => {
+          closeDialog();
+          if (onClose) onClose();
+        },
+      }, createIcon('x', 16))
+    : null;
 
   const dialog = el('div', {
     className: `modal-dialog ${size === 'lg' ? 'modal-lg' : ''}`,
@@ -49,14 +51,14 @@ export function openModal({ title, content, footerButtons = [], size = 'md', onC
   ]);
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Escape') {
+    if (dismissible && e.key === 'Escape') {
       closeDialog();
       if (onClose) onClose();
     }
   };
 
   const handleBackdrop = (e) => {
-    if (e.target === root) {
+    if (dismissible && e.target === root) {
       closeDialog();
       if (onClose) onClose();
     }

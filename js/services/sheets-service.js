@@ -68,13 +68,44 @@ function fromBoolStr(val) {
   return String(val).toLowerCase() === 'true';
 }
 
+function columnIndexToLetter(colCount) {
+  let n = Math.max(1, Number(colCount) || 1);
+  let letters = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    letters = String.fromCharCode(65 + rem) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letters;
+}
+
+export function getTabRange(collection, startRow = 1, endRow = '') {
+  const tab = SHEET_TABS[collection];
+  const lastCol = columnIndexToLetter((SHEET_COLUMNS[collection] || []).length || 26);
+  return `${tab}!A${startRow}:${lastCol}${endRow}`;
+}
+
 function toListStr(arr) {
-  return Array.isArray(arr) ? arr.map((x) => String(x).trim()).filter(Boolean).join(', ') : '';
+  if (!Array.isArray(arr)) return '';
+  const cleaned = arr.map((x) => String(x).trim()).filter(Boolean);
+  if (cleaned.length === 0) return '';
+  return JSON.stringify(cleaned);
 }
 
 function fromListStr(str) {
   if (!str) return [];
-  return String(str)
+  const trimmed = String(str).trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.map((s) => String(s).trim()).filter(Boolean);
+      }
+    } catch {
+      // fall through to legacy comma-split
+    }
+  }
+  return trimmed
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
@@ -293,6 +324,7 @@ export function rowToRecord(collection, row = []) {
         dailyBackupEnabled: c(12, 'true') !== 'false',
         syncIntervalMinutes: Number(c(13, '2')) || 2,
         customScheduleCategories: fromListStr(c(14)),
+        isDefaultPlaceholder: false,
         status: c(15, 'active'),
         ...base(16, 17, 18),
       };
@@ -468,7 +500,7 @@ class GoogleSheetsService {
   async batchReadAllTabs(spreadsheetId) {
     const params = new URLSearchParams();
     for (const col of SYNCABLE_COLLECTIONS) {
-      params.append('ranges', `${SHEET_TABS[col]}!A1:Z`);
+      params.append('ranges', getTabRange(col, 1, ''));
     }
     const res = await sheetsFetch(
       `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchGet?${params.toString()}`
@@ -516,7 +548,7 @@ class GoogleSheetsService {
 
       const prevCount = existingRowCounts[col] || 0;
       if (prevCount > rows.length) {
-        clearRanges.push(`${tab}!A${rows.length + 1}:Z${prevCount + 5}`);
+        clearRanges.push(getTabRange(col, rows.length + 1, prevCount + 5));
       }
     }
 
@@ -548,9 +580,8 @@ class GoogleSheetsService {
    * Direct single-record helpers using ID lookup in column A (never relying on fixed row index).
    */
   async readCollection(spreadsheetId, collection) {
-    const tab = SHEET_TABS[collection];
     const res = await sheetsFetch(
-      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A1:Z`)}`
+      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(getTabRange(collection, 1, ''))}`
     );
     const rows = res.values || [];
     return rows.slice(1).map((r) => rowToRecord(collection, r)).filter(Boolean);
@@ -558,8 +589,9 @@ class GoogleSheetsService {
 
   async appendRecord(spreadsheetId, collection, record) {
     const tab = SHEET_TABS[collection];
+    const lastCol = columnIndexToLetter((SHEET_COLUMNS[collection] || []).length || 26);
     return sheetsFetch(
-      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A:Z`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A:${lastCol}`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
       {
         method: 'POST',
         body: JSON.stringify({ values: [recordToRow(collection, record)] }),

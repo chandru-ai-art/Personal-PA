@@ -204,6 +204,7 @@ export const DEFAULT_PREFERENCES = {
   dailyBackupEnabled: true,
   syncIntervalMinutes: 2,
   customScheduleCategories: [],
+  isDefaultPlaceholder: true,
   status: 'active',
 };
 
