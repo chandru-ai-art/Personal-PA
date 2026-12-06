@@ -1,0 +1,134 @@
+/**
+ * Personal PA Service Worker (GitHub Pages Subdirectory-Safe)
+ * - Caches static shell & JS/CSS/icon assets relative to registration scope
+ * - NEVER caches Google APIs, OAuth endpoints, or private user data
+ */
+const CACHE_NAME = 'personal-pa-shell-v2';
+
+const RELATIVE_ASSETS = [
+  './',
+  './index.html',
+  './offline.html',
+  './manifest.json',
+  './assets/icons/logo.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './css/reset.css',
+  './css/variables.css',
+  './css/light-theme.css',
+  './css/dark-theme.css',
+  './css/layout.css',
+  './css/components.css',
+  './css/dashboard.css',
+  './css/calendar.css',
+  './css/modules.css',
+  './css/responsive.css',
+  './js/app.js',
+  './js/config.js',
+  './js/router.js',
+  './js/auth/google-auth.js',
+  './js/cloud/backup-manager.js',
+  './js/cloud/conflict-manager.js',
+  './js/cloud/drive-api.js',
+  './js/cloud/drive-files.js',
+  './js/cloud/sync-manager.js',
+  './js/services/sheets-service.js',
+  './js/database/indexeddb.js',
+  './js/database/migration.js',
+  './js/database/storage-service.js',
+  './js/modules/analytics.js',
+  './js/modules/calendar.js',
+  './js/modules/dashboard.js',
+  './js/modules/events.js',
+  './js/modules/habits.js',
+  './js/modules/my-day.js',
+  './js/modules/notes.js',
+  './js/modules/notifications.js',
+  './js/modules/projects.js',
+  './js/modules/schedules.js',
+  './js/modules/search.js',
+  './js/modules/settings.js',
+  './js/modules/todos.js',
+  './js/ui/charts.js',
+  './js/ui/components.js',
+  './js/ui/dialogs.js',
+  './js/ui/icons.js',
+  './js/ui/navigation.js',
+  './js/ui/theme.js',
+  './js/ui/toast.js',
+  './js/utils/constants.js',
+  './js/utils/dates.js',
+  './js/utils/helpers.js',
+  './js/utils/validation.js',
+];
+
+function resolveScopedUrls(paths) {
+  const base = self.registration?.scope || self.location.href;
+  return paths.map((p) => new URL(p, base).toString());
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(resolveScopedUrls(RELATIVE_ASSETS)))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  // Never cache Google OAuth, Identity Services, Sheets API, Drive API, or cross-origin API calls
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Navigation requests: serve cached app shell offline or offline.html fallback
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedIndex = await caches.match(new URL('./index.html', self.registration.scope).toString());
+          if (cachedIndex) return cachedIndex;
+          const cachedOffline = await caches.match(new URL('./offline.html', self.registration.scope).toString());
+          return cachedOffline || Response.error();
+        })
+    );
+    return;
+  }
+
+  // Same-origin static assets: Cache-first with background refresh
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+
+      return cached || networkFetch;
+    })
+  );
+});

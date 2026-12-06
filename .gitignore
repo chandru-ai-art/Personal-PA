@@ -1,0 +1,16 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Local config overrides (never commit real client IDs if overridden locally)
+js/config.local.js
+
+# Logs & temporary test artifacts
+*.log
+playwright-report/
+test-results/
+node_modules/

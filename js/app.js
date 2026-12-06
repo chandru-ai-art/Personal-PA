@@ -1,0 +1,170 @@
+/**
+ * Personal PA Application Bootstrapper
+ * - Loads UI & IndexedDB immediately (never blocks on cloud API calls)
+ * - Lazy-loads productivity modules on demand for fast initial startup
+ * - Registers Service Worker & PWA install prompt handler
+ */
+import { isGoogleClientConfigured } from './config.js';
+import { COLLECTIONS } from './utils/constants.js';
+import { todayDateStr } from './utils/dates.js';
+import { runMigrations } from './database/migration.js';
+import { storage } from './database/storage-service.js';
+import { googleAuth } from './auth/google-auth.js';
+import { syncManager } from './cloud/sync-manager.js';
+import { hydrateIcons } from './ui/icons.js';
+import { themeManager } from './ui/theme.js';
+import { clearSystemBanner, renderSystemBanner } from './ui/components.js';
+import { initNavigationChrome, updateSidebarBadges } from './ui/navigation.js';
+import { showToast } from './ui/toast.js';
+import { router } from './router.js';
+import { initGlobalSearchShortcut, openGlobalSearch } from './modules/search.js';
+import { notificationService } from './modules/notifications.js';
+
+async function refreshGlobalBadges() {
+  const todos = await storage.getAll(COLLECTIONS.TODOS);
+  const today = todayDateStr();
+  const pending = todos.filter((t) => t.status !== 'completed');
+  const myDayCount = pending.filter((t) => t.myDay || t.dueDate === today).length;
+  updateSidebarBadges({ myDayCount, pendingTasksCount: pending.length });
+}
+
+function updateSystemBanners() {
+  if (!navigator.onLine) {
+    renderSystemBanner({
+      id: 'banner-offline',
+      variant: 'warning',
+      text: 'You are currently offline. Changes are saved to IndexedDB and queued for Google Sheets synchronization when connectivity returns.',
+    });
+  } else {
+    clearSystemBanner('banner-offline');
+  }
+
+  if (googleAuth.reconnectRequired && navigator.onLine) {
+    renderSystemBanner({
+      id: 'banner-reconnect',
+      variant: 'warning',
+      text: `Google session for ${googleAuth.user?.email || 'your account'} needs reauthorization to resume Google Sheets & Drive sync.`,
+      actionLabel: 'Reauthorize Google',
+      onAction: async () => {
+        try {
+          await googleAuth.reconnect();
+          await syncManager.initialCloudSync();
+          updateSystemBanners();
+        } catch (err) {
+          showToast({ title: 'Reauthorization failed', message: err.message, type: 'error' });
+        }
+      },
+    });
+  } else {
+    clearSystemBanner('banner-reconnect');
+  }
+
+  if (!isGoogleClientConfigured() && !localStorage.getItem('ppa_hide_setup_banner')) {
+    renderSystemBanner({
+      id: 'banner-setup',
+      variant: 'info',
+      text: 'Offline-first mode active. Configure your Google OAuth Client ID in Settings to sync with Google Sheets and back up to Google Drive.',
+      actionLabel: 'Configure',
+      onAction: () => router.navigate('settings', { tab: 'account' }),
+      dismissible: true,
+    });
+  } else {
+    clearSystemBanner('banner-setup');
+  }
+}
+
+async function handleQuickAdd(kind) {
+  const onSaved = () => router.render();
+  if (kind === 'task') {
+    const { openTodoModal } = await import('./modules/todos.js');
+    openTodoModal(null, { onSaved });
+  } else if (kind === 'schedule') {
+    const { openScheduleModal } = await import('./modules/schedules.js');
+    openScheduleModal(null, { onSaved });
+  } else if (kind === 'event') {
+    const { openEventModal } = await import('./modules/events.js');
+    openEventModal(null, { onSaved });
+  } else if (kind === 'project') {
+    const { openProjectModal } = await import('./modules/projects.js');
+    openProjectModal(null, { onSaved });
+  } else if (kind === 'note') {
+    const { openQuickNoteModal } = await import('./modules/notes.js');
+    openQuickNoteModal({ onSaved });
+  } else if (kind === 'habit') {
+    const { openHabitModal } = await import('./modules/habits.js');
+    openHabitModal(null, { onSaved });
+  }
+}
+
+function registerPwaSupport() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window.__ppaInstallPrompt = e;
+  });
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .register('./service-worker.js', { scope: './' })
+      .catch((err) => console.warn('Service worker registration skipped:', err.message));
+  }
+}
+
+async function bootstrap() {
+  hydrateIcons(document);
+  themeManager.init();
+  registerPwaSupport();
+
+  await runMigrations();
+  const prefs = await storage.getPreferences();
+  if (prefs.theme && !localStorage.getItem('ppa_theme')) {
+    themeManager.applyTheme(prefs.theme);
+  }
+  if (prefs.accentColor && !localStorage.getItem('ppa_accent')) {
+    themeManager.applyAccent(prefs.accentColor);
+  }
+
+  await googleAuth.init();
+  await syncManager.init();
+  await notificationService.init();
+
+  initNavigationChrome({
+    onQuickAdd: handleQuickAdd,
+    onOpenSearch: openGlobalSearch,
+    onSyncClick: () => syncManager.openSyncStatusModal(),
+    onAccountClick: () => router.navigate('settings', { tab: 'account' }),
+  });
+
+  initGlobalSearchShortcut();
+
+  // Lazy-loaded route handlers for optimal initial load performance
+  router.register('overview', async (c, p) => (await import('./modules/dashboard.js')).renderDashboardModule(c, p));
+  router.register('my-day', async (c, p) => (await import('./modules/my-day.js')).renderMyDayModule(c, p));
+  router.register('calendar', async (c, p) => (await import('./modules/calendar.js')).renderCalendarModule(c, p));
+  router.register('schedules', async (c, p) => (await import('./modules/schedules.js')).renderSchedulesModule(c, p));
+  router.register('tasks', async (c, p) => (await import('./modules/todos.js')).renderTodosModule(c, p));
+  router.register('events', async (c, p) => (await import('./modules/events.js')).renderEventsModule(c, p));
+  router.register('projects', async (c, p) => (await import('./modules/projects.js')).renderProjectsModule(c, p));
+  router.register('notes', async (c, p) => (await import('./modules/notes.js')).renderNotesModule(c, p));
+  router.register('habits', async (c, p) => (await import('./modules/habits.js')).renderHabitsModule(c, p));
+  router.register('analytics', async (c, p) => (await import('./modules/analytics.js')).renderAnalyticsModule(c, p));
+  router.register('settings', async (c, p) => (await import('./modules/settings.js')).renderSettingsModule(c, p));
+
+  window.addEventListener('data:changed', () => {
+    refreshGlobalBadges();
+  });
+  window.addEventListener('online', updateSystemBanners);
+  window.addEventListener('offline', updateSystemBanners);
+  window.addEventListener('auth:changed', updateSystemBanners);
+
+  await refreshGlobalBadges();
+  updateSystemBanners();
+  router.start();
+}
+
+bootstrap().catch((err) => {
+  console.error('Failed to bootstrap Personal PA:', err);
+  const main = document.getElementById('main-content');
+  if (main) {
+    main.textContent = `Initialization error: ${err.message}`;
+  }
+});
