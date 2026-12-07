@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Personal PA — Privacy-first personal assistant synchronized with Google Sheets and backed up to Google Drive." />
-  <meta name="theme-color" content="#4f46e5" />
-  <title>Personal PA — Productivity Command Center</title>
+  <meta name="description" content="Aurora Productivity — Personal PA. Privacy-first timetable, tasks, goals, time tracker, and Excel manager synchronized with Google Sheets & Google Drive." />
+  <meta name="theme-color" content="#6366F1" />
+  <title>Aurora Productivity — Personal PA</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icons/logo.svg" />
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+
+  <!-- Non-blocking typography enhancement (instant system fallback offline) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" media="print" onload="this.media='all'" />
 
   <!-- Stylesheets -->
   <link rel="stylesheet" href="./css/reset.css" />
@@ -47,7 +50,7 @@
     <!-- Sidebar Navigation -->
     <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
       <div class="sidebar-header">
-        <a href="#/overview" class="brand" aria-label="Personal PA Home">
+        <a href="#/overview" class="brand" aria-label="Aurora Productivity Home">
           <span class="brand-mark" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="5"></rect>
@@ -55,8 +58,8 @@
             </svg>
           </span>
           <span class="brand-text">
-            <span class="brand-name">Personal PA</span>
-            <span class="brand-sub">Command Center</span>
+            <span class="brand-name">Aurora PA</span>
+            <span class="brand-sub">Personal Productivity</span>
           </span>
         </a>
         <button id="sidebar-collapse-btn" class="icon-btn sidebar-collapse-btn" type="button" title="Collapse sidebar" aria-label="Toggle sidebar">
@@ -66,15 +69,23 @@
 
       <nav class="sidebar-nav" id="sidebar-nav">
         <div class="nav-group">
-          <span class="nav-group-label">Workspace</span>
+          <span class="nav-group-label">Core Planning</span>
           <a href="#/overview" class="nav-item" data-route="overview">
             <span class="nav-icon" data-icon="layoutDashboard"></span>
-            <span class="nav-label">Overview</span>
+            <span class="nav-label">Dashboard</span>
           </a>
-          <a href="#/my-day" class="nav-item" data-route="my-day">
-            <span class="nav-icon" data-icon="sun"></span>
-            <span class="nav-label">My Day</span>
-            <span class="nav-badge" id="badge-my-day" hidden>0</span>
+          <a href="#/timetable" class="nav-item" data-route="timetable">
+            <span class="nav-icon" data-icon="table"></span>
+            <span class="nav-label">Timetable</span>
+          </a>
+          <a href="#/schedules" class="nav-item" data-route="schedules">
+            <span class="nav-icon" data-icon="clock"></span>
+            <span class="nav-label">My Schedules</span>
+          </a>
+          <a href="#/tasks" class="nav-item" data-route="tasks">
+            <span class="nav-icon" data-icon="checkSquare"></span>
+            <span class="nav-label">Tasks</span>
+            <span class="nav-badge" id="badge-tasks" hidden>0</span>
           </a>
           <a href="#/calendar" class="nav-item" data-route="calendar">
             <span class="nav-icon" data-icon="calendarDays"></span>
@@ -83,15 +94,31 @@
         </div>
 
         <div class="nav-group">
-          <span class="nav-group-label">Planning</span>
-          <a href="#/schedules" class="nav-item" data-route="schedules">
-            <span class="nav-icon" data-icon="clock"></span>
-            <span class="nav-label">Schedules</span>
+          <span class="nav-group-label">Productivity &amp; Tools</span>
+          <a href="#/excel" class="nav-item" data-route="excel">
+            <span class="nav-icon" data-icon="fileSpreadsheet"></span>
+            <span class="nav-label">Excel Manager</span>
           </a>
-          <a href="#/tasks" class="nav-item" data-route="tasks">
-            <span class="nav-icon" data-icon="checkSquare"></span>
-            <span class="nav-label">Tasks</span>
-            <span class="nav-badge" id="badge-tasks" hidden>0</span>
+          <a href="#/habits" class="nav-item" data-route="habits">
+            <span class="nav-icon" data-icon="target"></span>
+            <span class="nav-label">Goals &amp; Habits</span>
+          </a>
+          <a href="#/time-tracker" class="nav-item" data-route="time-tracker">
+            <span class="nav-icon" data-icon="timer"></span>
+            <span class="nav-label">Time Tracker</span>
+          </a>
+          <a href="#/analytics" class="nav-item" data-route="analytics">
+            <span class="nav-icon" data-icon="barChart3"></span>
+            <span class="nav-label">Analytics</span>
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-group-label">Personal Workspace</span>
+          <a href="#/my-day" class="nav-item" data-route="my-day">
+            <span class="nav-icon" data-icon="sun"></span>
+            <span class="nav-label">My Day</span>
+            <span class="nav-badge" id="badge-my-day" hidden>0</span>
           </a>
           <a href="#/events" class="nav-item" data-route="events">
             <span class="nav-icon" data-icon="calendarRange"></span>
@@ -101,21 +128,9 @@
             <span class="nav-icon" data-icon="folderKanban"></span>
             <span class="nav-label">Projects</span>
           </a>
-        </div>
-
-        <div class="nav-group">
-          <span class="nav-group-label">Knowledge &amp; Growth</span>
           <a href="#/notes" class="nav-item" data-route="notes">
             <span class="nav-icon" data-icon="fileText"></span>
             <span class="nav-label">Notes</span>
-          </a>
-          <a href="#/habits" class="nav-item" data-route="habits">
-            <span class="nav-icon" data-icon="flame"></span>
-            <span class="nav-label">Habits</span>
-          </a>
-          <a href="#/analytics" class="nav-item" data-route="analytics">
-            <span class="nav-icon" data-icon="barChart3"></span>
-            <span class="nav-label">Analytics</span>
           </a>
         </div>
 
@@ -151,7 +166,7 @@
             <span data-icon="menu"></span>
           </button>
           <div class="page-heading">
-            <h1 id="topbar-title" class="topbar-title">Overview</h1>
+            <h1 id="topbar-title" class="topbar-title">Dashboard</h1>
             <span id="topbar-subtitle" class="topbar-subtitle"></span>
           </div>
         </div>
@@ -159,7 +174,7 @@
         <div class="topbar-center">
           <button id="global-search-trigger" class="search-trigger" type="button" aria-label="Open global search (Ctrl+K)">
             <span class="search-trigger-icon" data-icon="search"></span>
-            <span class="search-trigger-text">Search schedules, tasks, events, notes...</span>
+            <span class="search-trigger-text">Search schedules, tasks, goals, notes...</span>
             <kbd class="kbd">Ctrl K</kbd>
           </button>
         </div>
@@ -179,11 +194,17 @@
               <span class="hide-sm">Quick Add</span>
             </button>
             <div id="quick-add-menu" class="dropdown-menu dropdown-right" role="menu" hidden>
+              <button class="dropdown-item" type="button" data-quick-add="schedule" role="menuitem">
+                <span data-icon="clock"></span> New Schedule
+              </button>
               <button class="dropdown-item" type="button" data-quick-add="task" role="menuitem">
                 <span data-icon="checkSquare"></span> New Task
               </button>
-              <button class="dropdown-item" type="button" data-quick-add="schedule" role="menuitem">
-                <span data-icon="clock"></span> New Schedule
+              <button class="dropdown-item" type="button" data-quick-add="goal" role="menuitem">
+                <span data-icon="target"></span> New Goal
+              </button>
+              <button class="dropdown-item" type="button" data-quick-add="habit" role="menuitem">
+                <span data-icon="flame"></span> New Habit
               </button>
               <button class="dropdown-item" type="button" data-quick-add="event" role="menuitem">
                 <span data-icon="calendarRange"></span> New Event
@@ -193,9 +214,6 @@
               </button>
               <button class="dropdown-item" type="button" data-quick-add="note" role="menuitem">
                 <span data-icon="fileText"></span> New Note
-              </button>
-              <button class="dropdown-item" type="button" data-quick-add="habit" role="menuitem">
-                <span data-icon="flame"></span> New Habit
               </button>
             </div>
           </div>
@@ -262,6 +280,30 @@
         </div>
       </main>
     </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
+      <a href="#/overview" class="mobile-bottom-item" data-route="overview">
+        <span data-icon="layoutDashboard" data-icon-size="18"></span>
+        <span>Home</span>
+      </a>
+      <a href="#/timetable" class="mobile-bottom-item" data-route="timetable">
+        <span data-icon="table" data-icon-size="18"></span>
+        <span>Timetable</span>
+      </a>
+      <a href="#/tasks" class="mobile-bottom-item" data-route="tasks">
+        <span data-icon="checkSquare" data-icon-size="18"></span>
+        <span>Tasks</span>
+      </a>
+      <a href="#/time-tracker" class="mobile-bottom-item" data-route="time-tracker">
+        <span data-icon="timer" data-icon-size="18"></span>
+        <span>Tracker</span>
+      </a>
+      <button id="mobile-more-btn" class="mobile-bottom-item" type="button" aria-label="Open all modules menu">
+        <span data-icon="moreHorizontal" data-icon-size="18"></span>
+        <span>More</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Modal / Dialog Root -->

@@ -349,7 +349,7 @@ class SyncManager {
           if (showSuccessToast) {
             showToast({
               title: 'Google Sheets Synced',
-              message: 'Personal PA Database synchronized across all 10 tabs.',
+              message: `Personal PA Database synchronized across all ${SYNCABLE_COLLECTIONS.length} tabs.`,
               type: 'success',
             });
           }

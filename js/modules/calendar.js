@@ -5,6 +5,7 @@ import { COLLECTIONS } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { el } from '../utils/helpers.js';
 import { addDays, formatDateDisplay, formatTimeDisplay, getMonthGridDates, getWeekDates, todayDateStr, toLocalDateStr } from '../utils/dates.js';
+import { expandScheduleOccurrences } from '../utils/recurrence.js';
 import { createIcon } from '../ui/icons.js';
 import { emptyState } from '../ui/components.js';
 import { openScheduleModal } from './schedules.js';
@@ -16,11 +17,12 @@ const calState = {
   cursorDate: todayDateStr(),
 };
 
-function getItemsForDate(dateStr, schedules, events, todos) {
+function getItemsForDate(dateStr, scheduleOccs, events, todos, schedulesRaw) {
   const items = [];
-  for (const s of schedules) {
-    if (s.date === dateStr) {
-      items.push({ kind: 'schedule', time: s.startTime || '', title: s.title, data: s });
+  for (const s of scheduleOccs) {
+    if ((s.occurrenceDate || s.date) === dateStr) {
+      const master = schedulesRaw.find((m) => m.id === s.id) || s;
+      items.push({ kind: 'schedule', time: s.startTime || '', title: s.title, data: master });
     }
   }
   for (const ev of events) {
@@ -108,11 +110,12 @@ export async function renderCalendarModule(container) {
       ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
       : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const cells = getMonthGridDates(cy, cm - 1, prefs.weekStart);
+    const monthOccs = expandScheduleOccurrences(schedules, cells[0].dateStr, cells[cells.length - 1].dateStr);
 
     bodyEl = el('div', { className: 'calendar-month-grid' }, [
       ...headers.map((h) => el('div', { className: 'calendar-weekday-head', textContent: h })),
       ...cells.map((c) => {
-        const items = getItemsForDate(c.dateStr, schedules, events, todos);
+        const items = getItemsForDate(c.dateStr, monthOccs, events, todos, schedules);
         return el('div', {
           className: `calendar-cell ${c.isCurrentMonth ? '' : 'other-month'} ${c.dateStr === today ? 'is-today' : ''}`,
         }, [
@@ -143,11 +146,12 @@ export async function renderCalendarModule(container) {
     ]);
   } else if (calState.view === 'week') {
     const wk = getWeekDates(calState.cursorDate, prefs.weekStart);
+    const weekOccs = expandScheduleOccurrences(schedules, wk[0], wk[6]);
     bodyEl = el('div', { className: 'calendar-week-grid' },
       wk.map((d) => {
         const [yy, mm, dd] = d.split('-').map(Number);
         const label = new Date(yy, mm - 1, dd).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
-        const items = getItemsForDate(d, schedules, events, todos);
+        const items = getItemsForDate(d, weekOccs, events, todos, schedules);
         return el('div', { className: `calendar-day-col ${d === today ? 'is-today' : ''}` }, [
           el('div', { className: 'calendar-day-col-head' }, [
             el('span', { textContent: label }),
@@ -175,7 +179,8 @@ export async function renderCalendarModule(container) {
       })
     );
   } else if (calState.view === 'day') {
-    const items = getItemsForDate(calState.cursorDate, schedules, events, todos);
+    const dayOccs = expandScheduleOccurrences(schedules, calState.cursorDate, calState.cursorDate);
+    const items = getItemsForDate(calState.cursorDate, dayOccs, events, todos, schedules);
     bodyEl = el('div', { className: 'card' }, [
       el('div', { className: 'card-header' }, [
         el('h3', { className: 'card-title', textContent: periodLabel }),
@@ -204,9 +209,10 @@ export async function renderCalendarModule(container) {
   } else {
     // Agenda (next 30 days)
     const rows = [];
+    const agendaOccs = expandScheduleOccurrences(schedules, calState.cursorDate, addDays(calState.cursorDate, 29));
     for (let i = 0; i < 30; i++) {
       const d = addDays(calState.cursorDate, i);
-      const items = getItemsForDate(d, schedules, events, todos);
+      const items = getItemsForDate(d, agendaOccs, events, todos, schedules);
       if (items.length > 0) {
         rows.push(
           el('div', { className: 'card', style: 'padding:14px;' }, [

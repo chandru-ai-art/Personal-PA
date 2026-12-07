@@ -1,12 +1,15 @@
 /**
- * Module 1: Advanced Productivity Dashboard (Overview).
- * Every metric, chart, and list comes directly from real IndexedDB/Drive records.
+ * Aurora Productivity Dashboard (Overview):
+ * - Real-data metrics, today's schedule & recurring occurrences, upcoming activities,
+ *   focus time, daily progress, goal progress, weekly productivity chart & sync status.
  */
-import { COLLECTIONS } from '../utils/constants.js';
+import { COLLECTIONS, getCategoryColor } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { googleAuth } from '../auth/google-auth.js';
+import { syncManager } from '../cloud/sync-manager.js';
 import { el, priorityBadgeClass, priorityWeight } from '../utils/helpers.js';
 import { addDays, formatDateDisplay, formatRelativeTime, formatTimeDisplay, getGreeting, todayDateStr } from '../utils/dates.js';
+import { expandScheduleOccurrences, formatRecurrenceLabel } from '../utils/recurrence.js';
 import { createIcon } from '../ui/icons.js';
 import { emptyState } from '../ui/components.js';
 import { renderBarChart } from '../ui/charts.js';
@@ -14,19 +17,19 @@ import { router } from '../router.js';
 import { openScheduleModal } from './schedules.js';
 import { openTodoModal, toggleTodoComplete } from './todos.js';
 import { openEventModal } from './events.js';
-import { openProjectModal } from './projects.js';
-import { openQuickNoteModal } from './notes.js';
+import { openGoalModal } from './habits.js';
+import { formatDurationShort, startActivityTimer } from './time-tracker.js';
 
 let clockInterval = null;
 
-function computeDailyProductivityScore({ todaySchedules, todayTasks, habits, today }) {
+function computeDailyProductivityScore({ todayOccs, todayTasks, habits, today }) {
   let possible = 0;
   let achieved = 0;
 
-  if (todaySchedules.length > 0) {
+  if (todayOccs.length > 0) {
     possible += 35;
-    const doneSch = todaySchedules.filter((s) => s.status === 'Completed').length;
-    achieved += (doneSch / todaySchedules.length) * 35;
+    const doneSch = todayOccs.filter((s) => s.completedOnDate || s.effectiveStatus === 'Completed').length;
+    achieved += (doneSch / todayOccs.length) * 35;
   }
   if (todayTasks.length > 0) {
     possible += 40;
@@ -49,12 +52,14 @@ export async function renderDashboardModule(container) {
     clockInterval = null;
   }
 
-  const [schedules, todos, events, projects, habits, activities, prefs] = await Promise.all([
+  const [schedules, todos, events, projects, habits, goals, timeLogs, activities, prefs] = await Promise.all([
     storage.getAll(COLLECTIONS.SCHEDULES),
     storage.getAll(COLLECTIONS.TODOS),
     storage.getAll(COLLECTIONS.EVENTS),
     storage.getAll(COLLECTIONS.PROJECTS),
     storage.getAll(COLLECTIONS.HABITS),
+    storage.getAll(COLLECTIONS.GOALS),
+    storage.getAll(COLLECTIONS.TIME_LOGS),
     storage.getAll(COLLECTIONS.ACTIVITY_LOG),
     storage.getPreferences(),
   ]);
@@ -62,13 +67,10 @@ export async function renderDashboardModule(container) {
   const today = todayDateStr();
   const rerender = () => renderDashboardModule(container);
 
-  const todaySchedules = schedules
-    .filter((s) => s.date === today)
-    .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
-  const upcomingSchedules = schedules
-    .filter((s) => s.date >= today && s.status !== 'Completed' && s.status !== 'Cancelled')
-    .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`))
-    .slice(0, 5);
+  const todayOccs = expandScheduleOccurrences(schedules, today, today);
+  const upcomingOccs = expandScheduleOccurrences(schedules, today, addDays(today, 14))
+    .filter((o) => !o.completedOnDate && o.effectiveStatus !== 'Cancelled')
+    .slice(0, 6);
 
   const pendingTasks = todos.filter((t) => t.status !== 'completed');
   const completedTasks = todos.filter((t) => t.status === 'completed');
@@ -80,9 +82,18 @@ export async function renderDashboardModule(container) {
     .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''))
     .slice(0, 5);
 
-  const activeProjects = projects
-    .filter((p) => p.status !== 'Archived' && p.status !== 'Completed')
-    .slice(0, 5);
+  const todayFocusSec = timeLogs
+    .filter((l) => l.date === today)
+    .reduce((sum, l) => sum + Number(l.durationSeconds || 0), 0);
+  const weekFocusSec = timeLogs
+    .filter((l) => l.date >= addDays(today, -6) && l.date <= today)
+    .reduce((sum, l) => sum + Number(l.durationSeconds || 0), 0);
+
+  const goalAvgPct = goals.length
+    ? Math.round(goals.reduce((sum, g) => sum + Number(g.progress || 0), 0) / goals.length)
+    : 0;
+
+  const activeGoals = goals.filter((g) => g.status !== 'Completed').slice(0, 4);
 
   const priorityTasks = [...pendingTasks]
     .sort((a, b) => priorityWeight(b.priority) - priorityWeight(a.priority))
@@ -90,16 +101,17 @@ export async function renderDashboardModule(container) {
 
   const recentActivity = [...activities]
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-    .slice(0, 6);
+    .slice(0, 5);
 
-  const score = computeDailyProductivityScore({ todaySchedules, todayTasks, habits, today });
+  const score = computeDailyProductivityScore({ todayOccs, todayTasks, habits, today });
 
   const userName = googleAuth.user?.name ? `, ${googleAuth.user.name.split(' ')[0]}` : '';
-  const messageText = pendingTasks.length === 0 && todaySchedules.length === 0
-    ? 'Your workspace is clear. Add schedules, tasks, or goals to structure your day.'
+  const isNewWorkspace = schedules.length === 0 && todos.length === 0 && events.length === 0 && goals.length === 0;
+  const messageText = isNewWorkspace
+    ? 'Welcome to Aurora Productivity! Add your first schedule, create a task, or import an Excel timetable to begin.'
     : overdueTasks.length > 0
-    ? `You have ${overdueTasks.length} overdue task${overdueTasks.length > 1 ? 's' : ''} and ${todaySchedules.length} scheduled block${todaySchedules.length === 1 ? '' : 's'} today.`
-    : `${pendingTasks.length} pending task${pendingTasks.length === 1 ? '' : 's'} and ${upcomingEvents.length} upcoming event${upcomingEvents.length === 1 ? '' : 's'} on your radar.`;
+    ? `You have ${overdueTasks.length} overdue task${overdueTasks.length > 1 ? 's' : ''} and ${todayOccs.length} scheduled block${todayOccs.length === 1 ? '' : 's'} today.`
+    : `${todayOccs.length} scheduled block${todayOccs.length === 1 ? '' : 's'} today • ${pendingTasks.length} task${pendingTasks.length === 1 ? '' : 's'} remaining.`;
 
   const clockEl = el('span', { id: 'dash-live-clock', textContent: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
   const updateClock = () => {
@@ -109,26 +121,38 @@ export async function renderDashboardModule(container) {
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
 
-  // Build weekly completion bar chart data (last 7 days from real completedAt timestamps)
+  // Weekly productivity bar chart (tasks completed + schedules completed over last 7 days)
   const weekLabels = [];
   const weekValues = [];
   for (let i = 6; i >= 0; i--) {
     const d = addDays(today, -i);
     const [yy, mm, dd] = d.split('-').map(Number);
     weekLabels.push(new Date(yy, mm - 1, dd).toLocaleDateString(undefined, { weekday: 'short' }));
-    const count = completedTasks.filter((t) => (t.completedAt || t.updatedAt || '').slice(0, 10) === d).length;
-    weekValues.push(count);
+    const taskCount = completedTasks.filter((t) => (t.completedAt || t.updatedAt || '').slice(0, 10) === d).length;
+    const dayOccDone = expandScheduleOccurrences(schedules, d, d).filter((o) => o.completedOnDate).length;
+    weekValues.push(taskCount + dayOccDone);
   }
   const weekChartContainer = el('div', { className: 'chart-canvas-wrap', style: 'height:190px;' });
-  renderBarChart(weekChartContainer, { labels: weekLabels, values: weekValues, height: 190 });
+  renderBarChart(weekChartContainer, { labels: weekLabels, values: weekValues, color: 'var(--aurora-indigo)', height: 190 });
+
+  const syncLabelMap = {
+    synced: 'Synced with Google Sheets',
+    syncing: 'Synchronizing...',
+    offline: 'Offline (Queued Locally)',
+    pending: 'Pending Local Changes',
+    error: 'Sync Error',
+    reconnect_required: 'Reconnect Google Required',
+    conflict: 'Conflict Needs Resolution',
+    disconnected: 'Local IndexedDB Mode',
+  };
 
   const kpiCards = [
-    { label: "Today's Schedules", val: todaySchedules.length, sub: `${upcomingSchedules.length} upcoming`, icon: 'clock', route: 'schedules', tone: 'var(--accent-soft)', fg: 'var(--accent-text)' },
-    { label: 'Pending Tasks', val: pendingTasks.length, sub: `${todayTasks.filter((t) => t.status !== 'completed').length} for today`, icon: 'checkSquare', route: 'tasks', tone: 'var(--status-info-bg)', fg: 'var(--status-info)' },
-    { label: 'Completed Tasks', val: completedTasks.length, sub: 'Total finished', icon: 'check', route: 'tasks', tone: 'var(--status-success-bg)', fg: 'var(--status-success)' },
-    { label: 'Upcoming Events', val: upcomingEvents.length, sub: 'Scheduled ahead', icon: 'calendarRange', route: 'events', tone: 'var(--accent-soft)', fg: 'var(--accent-text)' },
-    { label: 'Active Projects', val: activeProjects.length, sub: `${projects.length} total`, icon: 'folderKanban', route: 'projects', tone: 'var(--status-warning-bg)', fg: 'var(--status-warning)' },
-    { label: 'Overdue Tasks', val: overdueTasks.length, sub: overdueTasks.length ? 'Needs attention' : 'All caught up', icon: 'alertTriangle', route: 'my-day', tone: 'var(--status-danger-bg)', fg: 'var(--status-danger)' },
+    { label: 'Total Schedules', val: schedules.length, sub: `${todayOccs.length} today`, icon: 'clock', route: 'timetable', tone: 'rgba(99,102,241,0.14)', fg: '#6366F1' },
+    { label: 'Completed Tasks', val: completedTasks.length, sub: `${todos.length ? Math.round((completedTasks.length / todos.length) * 100) : 0}% completion`, icon: 'check', route: 'tasks', tone: 'var(--status-success-bg)', fg: 'var(--status-success)' },
+    { label: 'Remaining Tasks', val: pendingTasks.length, sub: overdueTasks.length ? `${overdueTasks.length} overdue` : 'On track', icon: 'checkSquare', route: 'tasks', tone: 'var(--status-info-bg)', fg: 'var(--status-info)' },
+    { label: 'Focus Time', val: formatDurationShort(todayFocusSec), sub: `${formatDurationShort(weekFocusSec)} this week`, icon: 'timer', route: 'time-tracker', tone: 'rgba(167,139,250,0.18)', fg: '#A78BFA' },
+    { label: 'Daily Progress', val: `${score}%`, sub: `${todayOccs.filter((o) => o.completedOnDate).length}/${todayOccs.length} blocks done`, icon: 'flame', route: 'my-day', tone: 'var(--status-warning-bg)', fg: 'var(--status-warning)' },
+    { label: 'Goal Progress', val: `${goalAvgPct}%`, sub: `${goals.filter((g) => g.status === 'Completed').length}/${goals.length} goals complete`, icon: 'target', route: 'habits', tone: 'rgba(251,113,133,0.15)', fg: '#FB7185' },
   ];
 
   container.replaceChildren(
@@ -140,15 +164,21 @@ export async function renderDashboardModule(container) {
           el('span', { textContent: new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) }),
           el('span', { textContent: '•' }),
           clockEl,
-          googleAuth.user?.email ? el('span', { className: 'badge badge-accent', textContent: googleAuth.user.email }) : el('span', { className: 'badge badge-neutral', textContent: 'Offline / Local Mode' }),
+          googleAuth.user?.email
+            ? el('span', { className: 'badge badge-accent', textContent: googleAuth.user.email })
+            : el('span', { className: 'badge badge-neutral', textContent: 'Offline-First Mode' }),
         ]),
         el('p', { className: 'hero-message', textContent: messageText }),
       ]),
       el('div', { className: 'hero-right' }, [
-        el('div', { className: 'score-ring-card' }, [
+        el('div', { className: 'score-ring-card', style: 'cursor:pointer;', onClick: () => syncManager.openSyncStatusModal() }, [
           el('div', { className: 'score-ring-meta' }, [
             el('span', { className: 'score-ring-value', textContent: `${score}%` }),
-            el('span', { className: 'score-ring-label', textContent: 'Daily Productivity Score' }),
+            el('span', { className: 'score-ring-label', textContent: 'Daily Progress' }),
+            el('span', {
+              style: 'font-size:10px;color:var(--accent-text);margin-top:2px;font-weight:600;',
+              textContent: syncLabelMap[syncManager.state] || syncManager.state,
+            }),
           ]),
         ]),
       ]),
@@ -156,11 +186,12 @@ export async function renderDashboardModule(container) {
 
     // Quick Actions Bar
     el('div', { className: 'quick-actions-bar' }, [
-      el('button', { className: 'btn btn-primary btn-sm', type: 'button', onClick: () => openTodoModal(null, { defaultDate: today, onSaved: rerender }) }, [createIcon('plus', 14), 'Add Task']),
-      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => openScheduleModal(null, { defaultDate: today, onSaved: rerender }) }, [createIcon('clock', 14), 'Add Schedule']),
+      el('button', { className: 'btn btn-primary btn-sm', type: 'button', onClick: () => openScheduleModal(null, { defaultDate: today, onSaved: rerender }) }, [createIcon('clock', 14), 'Quick Add Schedule']),
+      el('button', { className: 'btn btn-primary btn-sm', type: 'button', onClick: () => openTodoModal(null, { defaultDate: today, onSaved: rerender }) }, [createIcon('plus', 14), 'Quick Add Task']),
+      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => openGoalModal(null, { onSaved: rerender }) }, [createIcon('target', 14), 'Add Goal']),
       el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => openEventModal(null, { defaultDate: today, onSaved: rerender }) }, [createIcon('calendarRange', 14), 'Add Event']),
-      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => openQuickNoteModal({ onSaved: rerender }) }, [createIcon('fileText', 14), 'Add Note']),
-      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => openProjectModal(null, { onSaved: rerender }) }, [createIcon('folderKanban', 14), 'Create Project']),
+      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => router.navigate('time-tracker') }, [createIcon('timer', 14), 'Time Tracker']),
+      el('button', { className: 'btn btn-secondary btn-sm', type: 'button', onClick: () => router.navigate('excel') }, [createIcon('fileSpreadsheet', 14), 'Import Excel']),
     ]),
 
     // 6 Overview KPI Cards
@@ -179,44 +210,94 @@ export async function renderDashboardModule(container) {
 
     // Dashboard Bento Grid
     el('div', { className: 'dashboard-grid' }, [
-      // Today's Timeline
+      // Today's Schedule
       el('div', { className: 'card col-span-7' }, [
         el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title' }, [createIcon('clock', 16), "Today's Timeline"]),
-          el('button', { className: 'btn-link', type: 'button', textContent: 'View All →', onClick: () => router.navigate('schedules') }),
+          el('h3', { className: 'card-title' }, [createIcon('clock', 16), "Today's Schedule"]),
+          el('button', { className: 'btn-link', type: 'button', textContent: 'Timetable →', onClick: () => router.navigate('timetable', { view: 'day' }) }),
         ]),
         el('div', { className: 'card-body' },
-          todaySchedules.length === 0
+          todayOccs.length === 0
             ? emptyState({
                 icon: 'clock',
                 title: 'No schedules planned for today',
-                description: 'Add a time block to organize your day.',
+                description: 'Add a time block or import an Excel timetable to structure your day.',
                 actionLabel: 'Add Schedule',
                 onAction: () => openScheduleModal(null, { defaultDate: today, onSaved: rerender }),
               })
             : el('div', { className: 'timeline-list' },
-                todaySchedules.map((s) =>
-                  el('div', { className: 'timeline-item' }, [
-                    el('span', { className: 'timeline-time', textContent: formatTimeDisplay(s.startTime, prefs.timeFormat) }),
-                    el('span', { className: 'timeline-marker' }),
-                    el('div', {}, [
-                      el('div', { className: 'timeline-title', textContent: s.title }),
-                      el('div', { className: 'timeline-meta', textContent: `${s.category}${s.location ? ` • ${s.location}` : ''}` }),
+                todayOccs.map((occ) => {
+                  const master = schedules.find((s) => s.id === occ.id) || occ;
+                  return el('div', { className: 'timeline-item' }, [
+                    el('span', { className: 'timeline-time', textContent: formatTimeDisplay(occ.startTime, prefs.timeFormat) }),
+                    el('span', { className: 'timeline-marker', style: `background:${getCategoryColor(occ.category)};` }),
+                    el('div', { style: 'min-width:0;' }, [
+                      el('div', { className: `timeline-title ${occ.completedOnDate ? 'completed' : ''}`, style: occ.completedOnDate ? 'text-decoration:line-through;color:var(--text-muted);' : '', textContent: occ.title }),
+                      el('div', { className: 'timeline-meta', textContent: `${occ.category}${occ.location ? ` • ${occ.location}` : ''}${formatRecurrenceLabel(occ) ? ` • ↻ ${formatRecurrenceLabel(occ)}` : ''}` }),
                     ]),
-                    el('span', { className: `badge ${s.status === 'Completed' ? 'badge-success' : 'badge-neutral'}`, textContent: s.status }),
-                  ])
-                )
+                    el('div', { style: 'display:flex;align-items:center;gap:6px;' }, [
+                      el('button', {
+                        className: 'icon-btn',
+                        type: 'button',
+                        title: 'Start focus timer',
+                        onClick: () => startActivityTimer({ title: occ.title, category: occ.category, scheduleId: occ.id }),
+                      }, createIcon('play', 14)),
+                      el('input', {
+                        type: 'checkbox',
+                        className: 'ppa-checkbox',
+                        checked: Boolean(occ.completedOnDate),
+                        title: 'Mark complete',
+                        onChange: async () => {
+                          await storage.toggleScheduleCompletion(master, today);
+                          rerender();
+                        },
+                      }),
+                    ]),
+                  ]);
+                })
               )
         ),
       ]),
 
-      // Weekly Completion Overview Chart
+      // Weekly Productivity Chart
       el('div', { className: 'card col-span-5' }, [
         el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title' }, [createIcon('barChart3', 16), 'Weekly Completion Overview']),
+          el('h3', { className: 'card-title' }, [createIcon('barChart3', 16), 'Weekly Productivity']),
           el('button', { className: 'btn-link', type: 'button', textContent: 'Analytics →', onClick: () => router.navigate('analytics') }),
         ]),
         el('div', { className: 'card-body' }, weekChartContainer),
+      ]),
+
+      // Upcoming Activities (Schedules + Events)
+      el('div', { className: 'card col-span-6' }, [
+        el('div', { className: 'card-header' }, [
+          el('h3', { className: 'card-title' }, [createIcon('calendarDays', 16), 'Upcoming Activities']),
+          el('button', { className: 'btn-link', type: 'button', textContent: 'Weekly View →', onClick: () => router.navigate('timetable', { view: 'week' }) }),
+        ]),
+        el('div', { className: 'card-body' },
+          upcomingOccs.length === 0 && upcomingEvents.length === 0
+            ? emptyState({ icon: 'calendarDays', title: 'No upcoming activities', description: 'Schedules and events for the next 14 days appear here.' })
+            : el('div', { className: 'compact-list' }, [
+                ...upcomingOccs.slice(0, 4).map((o) =>
+                  el('div', { className: 'compact-row' }, [
+                    el('div', { className: 'compact-row-main' }, [
+                      el('span', { className: 'badge badge-accent', textContent: o.category }),
+                      el('span', { className: 'compact-row-title', textContent: o.title }),
+                    ]),
+                    el('span', { style: 'font-size:11px;color:var(--text-muted);flex-shrink:0;', textContent: `${formatDateDisplay(o.occurrenceDate, prefs.dateFormat)} ${formatTimeDisplay(o.startTime, prefs.timeFormat)}` }),
+                  ])
+                ),
+                ...upcomingEvents.slice(0, 2).map((ev) =>
+                  el('div', { className: 'compact-row' }, [
+                    el('div', { className: 'compact-row-main' }, [
+                      el('span', { className: 'badge badge-info', textContent: `Event • ${ev.category}` }),
+                      el('span', { className: 'compact-row-title', textContent: ev.title }),
+                    ]),
+                    el('span', { style: 'font-size:11px;color:var(--text-muted);flex-shrink:0;', textContent: formatDateDisplay(ev.startDate, prefs.dateFormat) }),
+                  ])
+                ),
+              ])
+        ),
       ]),
 
       // Priority Tasks
@@ -227,7 +308,13 @@ export async function renderDashboardModule(container) {
         ]),
         el('div', { className: 'card-body' },
           priorityTasks.length === 0
-            ? emptyState({ icon: 'checkSquare', title: 'No pending tasks', description: 'Create a task to track your priorities.' })
+            ? emptyState({
+                icon: 'checkSquare',
+                title: 'No pending tasks',
+                description: 'Create a task to track your priorities.',
+                actionLabel: 'Add Task',
+                onAction: () => openTodoModal(null, { defaultDate: today, onSaved: rerender }),
+              })
             : el('div', { className: 'compact-list' },
                 priorityTasks.map((t) =>
                   el('div', { className: 'compact-row' }, [
@@ -253,66 +340,56 @@ export async function renderDashboardModule(container) {
         ),
       ]),
 
-      // Upcoming Events & Schedules
+      // Goal Progress
       el('div', { className: 'card col-span-6' }, [
         el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title' }, [createIcon('calendarRange', 16), 'Upcoming Events']),
-          el('button', { className: 'btn-link', type: 'button', textContent: 'Events →', onClick: () => router.navigate('events') }),
+          el('h3', { className: 'card-title' }, [createIcon('target', 16), 'Goal Progress']),
+          el('button', { className: 'btn-link', type: 'button', textContent: 'Goals & Habits →', onClick: () => router.navigate('habits') }),
         ]),
         el('div', { className: 'card-body' },
-          upcomingEvents.length === 0
-            ? emptyState({ icon: 'calendarRange', title: 'No upcoming events', description: 'Keep track of conferences, deadlines, and meetings.' })
+          activeGoals.length === 0
+            ? emptyState({
+                icon: 'target',
+                title: 'No active goals yet',
+                description: 'Define measurable targets and track your progress.',
+                actionLabel: 'Create Goal',
+                onAction: () => openGoalModal(null, { onSaved: rerender }),
+              })
             : el('div', { className: 'compact-list' },
-                upcomingEvents.map((ev) =>
-                  el('div', { className: 'compact-row' }, [
-                    el('div', { className: 'compact-row-main' }, [
-                      el('span', { className: 'badge badge-info', textContent: ev.category }),
-                      el('span', { className: 'compact-row-title', textContent: ev.title }),
+                activeGoals.map((g) =>
+                  el('div', { className: 'compact-row', style: 'flex-direction:column;align-items:stretch;gap:6px;' }, [
+                    el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;' }, [
+                      el('span', { style: 'font-weight:600;font-size:var(--text-sm);', textContent: g.title }),
+                      el('span', { style: 'font-size:11px;color:var(--text-muted);', textContent: `${g.progress}% • ${g.currentValue}/${g.targetValue} ${g.unit || '%'}` }),
                     ]),
-                    el('span', { style: 'font-size:11px;color:var(--text-muted);', textContent: formatDateDisplay(ev.startDate, prefs.dateFormat) }),
+                    el('div', { className: 'progress-track' }, [
+                      el('div', { className: 'progress-fill', style: `width:${g.progress}%;` }),
+                    ]),
                   ])
                 )
               )
         ),
       ]),
 
-      // Active Projects
+      // Sync Status & Recent Activity
       el('div', { className: 'card col-span-6' }, [
         el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title' }, [createIcon('folderKanban', 16), 'Active Projects']),
-          el('button', { className: 'btn-link', type: 'button', textContent: 'Projects →', onClick: () => router.navigate('projects') }),
+          el('h3', { className: 'card-title' }, [createIcon('cloud', 16), 'Sync & Recent Activity']),
+          el('button', { className: 'btn-link', type: 'button', textContent: 'Sync Details →', onClick: () => syncManager.openSyncStatusModal() }),
         ]),
-        el('div', { className: 'card-body' },
-          activeProjects.length === 0
-            ? emptyState({ icon: 'folderKanban', title: 'No active projects', description: 'Start a project to organize linked tasks and deadlines.' })
-            : el('div', { className: 'compact-list' },
-                activeProjects.map((p) => {
-                  const linked = todos.filter((t) => t.projectId === p.id);
-                  const pct = linked.length
-                    ? Math.round((linked.filter((t) => t.status === 'completed').length / linked.length) * 100)
-                    : (p.progress || 0);
-                  return el('div', { className: 'compact-row', style: 'flex-direction:column;align-items:stretch;gap:6px;' }, [
-                    el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
-                      el('span', { style: 'font-weight:600;font-size:var(--text-sm);', textContent: p.title }),
-                      el('span', { style: 'font-size:11px;color:var(--text-muted);', textContent: `${pct}% • ${p.status}` }),
-                    ]),
-                    el('div', { className: 'progress-track' }, [
-                      el('div', { className: 'progress-fill', style: `width:${pct}%;` }),
-                    ]),
-                  ]);
-                })
-              )
-        ),
-      ]),
-
-      // Recent Activity
-      el('div', { className: 'card col-span-6' }, [
-        el('div', { className: 'card-header' }, [
-          el('h3', { className: 'card-title' }, [createIcon('refresh', 16), 'Recent Activity']),
-        ]),
-        el('div', { className: 'card-body' },
+        el('div', { className: 'card-body', style: 'display:grid;gap:12px;' }, [
+          el('div', { className: 'compact-row', style: 'cursor:pointer;', onClick: () => syncManager.openSyncStatusModal() }, [
+            el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
+              createIcon('database', 15),
+              el('span', { style: 'font-size:var(--text-xs);font-weight:600;', textContent: syncLabelMap[syncManager.state] || syncManager.state }),
+            ]),
+            el('span', {
+              style: 'font-size:11px;color:var(--text-muted);',
+              textContent: syncManager.lastSyncedAt ? `Last synced ${formatRelativeTime(syncManager.lastSyncedAt)}` : 'Not synced yet',
+            }),
+          ]),
           recentActivity.length === 0
-            ? emptyState({ icon: 'refresh', title: 'No recorded activity yet', description: 'Actions across tasks, schedules, notes, and habits appear here.' })
+            ? emptyState({ icon: 'refresh', title: 'No recent activity', description: 'Actions across timetables, tasks, and goals appear here.' })
             : el('div', { className: 'compact-list' },
                 recentActivity.map((act) =>
                   el('div', { className: 'compact-row' }, [
@@ -320,8 +397,8 @@ export async function renderDashboardModule(container) {
                     el('span', { style: 'font-size:11px;color:var(--text-muted);flex-shrink:0;', textContent: formatRelativeTime(act.createdAt) }),
                   ])
                 )
-              )
-        ),
+              ),
+        ]),
       ]),
     ])
   );

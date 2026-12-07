@@ -9,6 +9,8 @@ export const COLLECTIONS = {
   NOTES: 'notes',
   HABITS: 'habits',
   HABIT_LOGS: 'habit_logs',
+  GOALS: 'goals',
+  TIME_LOGS: 'time_logs',
   SETTINGS: 'settings',
   ACTIVITY_LOG: 'activity_log',
   SYNC_METADATA: 'sync_metadata',
@@ -22,13 +24,16 @@ export const SYNCABLE_COLLECTIONS = [
   COLLECTIONS.NOTES,
   COLLECTIONS.HABITS,
   COLLECTIONS.HABIT_LOGS,
+  COLLECTIONS.GOALS,
+  COLLECTIONS.TIME_LOGS,
   COLLECTIONS.SETTINGS,
   COLLECTIONS.ACTIVITY_LOG,
   COLLECTIONS.SYNC_METADATA,
 ];
 
 /**
- * Exact 10 Google Sheets tabs inside "Personal PA Database".
+ * Structured Google Sheets tabs inside "Personal PA Database".
+ * Preserves all 10 existing v2 tabs and adds Goals & Time_Logs cleanly.
  */
 export const SHEET_TABS = {
   [COLLECTIONS.SCHEDULES]: 'Schedules',
@@ -38,6 +43,8 @@ export const SHEET_TABS = {
   [COLLECTIONS.NOTES]: 'Notes',
   [COLLECTIONS.HABITS]: 'Habits',
   [COLLECTIONS.HABIT_LOGS]: 'Habit_Logs',
+  [COLLECTIONS.GOALS]: 'Goals',
+  [COLLECTIONS.TIME_LOGS]: 'Time_Logs',
   [COLLECTIONS.SETTINGS]: 'Settings',
   [COLLECTIONS.ACTIVITY_LOG]: 'Activity_Log',
   [COLLECTIONS.SYNC_METADATA]: 'Sync_Metadata',
@@ -45,12 +52,15 @@ export const SHEET_TABS = {
 
 /**
  * Exact column headers for each Google Sheets tab (id is always column A).
+ * New Schedule recurrence fields are appended after deleted_at to stay 100% backward-compatible.
  */
 export const SHEET_COLUMNS = {
   [COLLECTIONS.SCHEDULES]: [
     'id', 'title', 'description', 'date', 'start_time', 'end_time',
     'category', 'priority', 'location', 'status', 'reminder_minutes',
     'created_at', 'updated_at', 'deleted_at',
+    'recurrence', 'recurrence_interval', 'recurrence_days',
+    'recurrence_end_date', 'recurrence_exceptions', 'completed_dates',
   ],
   [COLLECTIONS.TODOS]: [
     'id', 'title', 'description', 'priority', 'status', 'due_date', 'due_time',
@@ -76,6 +86,16 @@ export const SHEET_COLUMNS = {
   ],
   [COLLECTIONS.HABIT_LOGS]: [
     'id', 'habit_id', 'date', 'completed', 'notes', 'status',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.GOALS]: [
+    'id', 'title', 'description', 'category', 'target_date', 'target_value',
+    'current_value', 'unit', 'progress', 'priority', 'status', 'milestone_year',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.TIME_LOGS]: [
+    'id', 'title', 'category', 'schedule_id', 'task_id', 'date',
+    'start_time', 'end_time', 'duration_seconds', 'notes', 'status',
     'created_at', 'updated_at', 'deleted_at',
   ],
   [COLLECTIONS.SETTINGS]: [
@@ -106,7 +126,54 @@ export const SCHEDULE_CATEGORIES = [
   'Other',
 ];
 
+export const CATEGORY_COLORS = {
+  Study: '#6366F1',
+  College: '#A78BFA',
+  Work: '#38BDF8',
+  Projects: '#34D399',
+  Meetings: '#FBBF24',
+  Personal: '#FB7185',
+  Fitness: '#10B981',
+  Academic: '#A78BFA',
+  Software: '#38BDF8',
+  Health: '#34D399',
+  Errands: '#FBBF24',
+  Career: '#6366F1',
+  Other: '#94A3B8',
+};
+
+export function getCategoryColor(category) {
+  if (!category) return CATEGORY_COLORS.Other;
+  if (CATEGORY_COLORS[category]) return CATEGORY_COLORS[category];
+  const palette = ['#6366F1', '#A78BFA', '#38BDF8', '#34D399', '#FB7185', '#FBBF24'];
+  let hash = 0;
+  for (let i = 0; i < category.length; i++) {
+    hash = (hash * 31 + category.charCodeAt(i)) >>> 0;
+  }
+  return palette[hash % palette.length];
+}
+
 export const SCHEDULE_STATUSES = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
+
+export const RECURRENCE_OPTIONS = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekdays', label: 'Weekdays (Mon–Fri)' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'yearly', label: 'Yearly' },
+  { value: 'custom', label: 'Custom pattern' },
+];
+
+export const WEEKDAY_CODES = [
+  { code: 'MO', jsDay: 1, short: 'Mon' },
+  { code: 'TU', jsDay: 2, short: 'Tue' },
+  { code: 'WE', jsDay: 3, short: 'Wed' },
+  { code: 'TH', jsDay: 4, short: 'Thu' },
+  { code: 'FR', jsDay: 5, short: 'Fri' },
+  { code: 'SA', jsDay: 6, short: 'Sat' },
+  { code: 'SU', jsDay: 0, short: 'Sun' },
+];
 
 export const TASK_PRIORITIES = [
   { value: 'low', label: 'Low', badge: 'badge-neutral' },
@@ -168,6 +235,19 @@ export const NOTE_CATEGORIES = [
 
 export const HABIT_FREQUENCIES = ['Daily', 'Weekdays', 'Weekends', 'Weekly'];
 
+export const GOAL_CATEGORIES = [
+  'Academic',
+  'Career',
+  'Personal',
+  'Health',
+  'Projects',
+  'Study',
+  'Financial',
+  'Other',
+];
+
+export const GOAL_STATUSES = ['Not Started', 'In Progress', 'Completed', 'Paused'];
+
 export const REMINDER_OPTIONS = [
   { value: 'none', label: 'No reminder' },
   { value: '0', label: 'At start time' },
@@ -179,12 +259,12 @@ export const REMINDER_OPTIONS = [
 ];
 
 export const ACCENT_COLORS = [
-  { id: 'indigo', label: 'Indigo', hex: '#4f46e5' },
-  { id: 'blue', label: 'Blue', hex: '#2563eb' },
-  { id: 'emerald', label: 'Emerald', hex: '#059669' },
-  { id: 'violet', label: 'Violet', hex: '#7c3aed' },
-  { id: 'rose', label: 'Rose', hex: '#e11d48' },
-  { id: 'amber', label: 'Amber', hex: '#d97706' },
+  { id: 'indigo', label: 'Aurora Indigo', hex: '#6366F1' },
+  { id: 'violet', label: 'Soft Lavender', hex: '#A78BFA' },
+  { id: 'blue', label: 'Sky Blue', hex: '#38BDF8' },
+  { id: 'emerald', label: 'Mint Green', hex: '#34D399' },
+  { id: 'rose', label: 'Coral', hex: '#FB7185' },
+  { id: 'amber', label: 'Amber', hex: '#FBBF24' },
 ];
 
 export const DEFAULT_PREFERENCES = {
@@ -209,15 +289,18 @@ export const DEFAULT_PREFERENCES = {
 };
 
 export const ROUTES = {
-  overview: { title: 'Overview', subtitle: 'Your productivity command center' },
-  'my-day': { title: 'My Day', subtitle: 'Focus on what matters today' },
-  calendar: { title: 'Calendar', subtitle: 'Unified schedules, events & deadlines' },
-  schedules: { title: 'Schedules', subtitle: 'Time-blocked daily and weekly routines' },
+  overview: { title: 'Dashboard', subtitle: 'Aurora Productivity command center' },
+  timetable: { title: 'Timetable', subtitle: 'Daily, weekly, monthly & yearly timetable planner' },
+  schedules: { title: 'My Schedules', subtitle: 'Time-blocked routines, recurrence & conflict checks' },
   tasks: { title: 'Tasks', subtitle: 'Actionable to-dos and priorities' },
+  calendar: { title: 'Calendar', subtitle: 'Unified schedules, events & deadlines' },
+  excel: { title: 'Excel Manager', subtitle: 'Import, map, validate & export .xlsx / .xls / .csv timetables' },
+  habits: { title: 'Goals & Habits', subtitle: 'Milestone goals & daily habit streaks' },
+  'time-tracker': { title: 'Time Tracker', subtitle: 'Live activity timer & focus summaries' },
+  analytics: { title: 'Analytics', subtitle: 'Real-data productivity & focus insights' },
+  'my-day': { title: 'My Day', subtitle: 'Focus on what matters today' },
   events: { title: 'Events', subtitle: 'Important milestones, hackathons & gatherings' },
   projects: { title: 'Projects', subtitle: 'Multi-step initiatives & progress tracking' },
   notes: { title: 'Notes & Ideas', subtitle: 'Quick thoughts, research & study notes' },
-  habits: { title: 'Habits', subtitle: 'Build consistency with daily streaks' },
-  analytics: { title: 'Analytics', subtitle: 'Real-data productivity insights' },
-  settings: { title: 'Settings', subtitle: 'Google Sheets sync, Drive backups & PWA' },
+  settings: { title: 'Settings', subtitle: 'Google Sheets sync, Drive backups, themes & PWA' },
 };

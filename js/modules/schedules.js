@@ -1,39 +1,178 @@
 /**
- * Module 3: Schedule Management (CRUD, custom categories, overlap detection, filters).
+ * My Schedules Module (CRUD, custom categories, recurrence patterns, duplicate, conflict detection, filters).
  */
-import { COLLECTIONS, REMINDER_OPTIONS, SCHEDULE_CATEGORIES, SCHEDULE_STATUSES } from '../utils/constants.js';
+import {
+  COLLECTIONS,
+  RECURRENCE_OPTIONS,
+  REMINDER_OPTIONS,
+  SCHEDULE_CATEGORIES,
+  SCHEDULE_STATUSES,
+  WEEKDAY_CODES,
+  getCategoryColor,
+} from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { debounce, el, priorityBadgeClass } from '../utils/helpers.js';
-import { formatDateDisplay, formatTimeDisplay, schedulesOverlap, todayDateStr } from '../utils/dates.js';
+import { formatDateDisplay, formatTimeDisplay, todayDateStr } from '../utils/dates.js';
+import {
+  findScheduleConflicts,
+  formatRecurrenceLabel,
+  getScheduleDurationMinutes,
+  isRecurringSchedule,
+  isScheduleCompletedOnDate,
+} from '../utils/recurrence.js';
 import { createIcon } from '../ui/icons.js';
 import { buildSelect, emptyState, formField } from '../ui/components.js';
 import { closeDialog, confirmDialog, openModal } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
+import { startActivityTimer } from './time-tracker.js';
 
 const state = {
   search: '',
   category: 'all',
   priority: 'all',
-  timeframe: 'upcoming', // all | today | upcoming | past
+  timeframe: 'upcoming', // all | today | upcoming | recurring | past
   limit: 60,
 };
 
-export async function openScheduleModal(existing = null, { defaultDate = '', onSaved = null } = {}) {
-  const prefs = await storage.getPreferences();
+export async function deleteScheduleWithRecurrencePrompt(schedule, occurrenceDate = null, onDeleted = null) {
+  const recurring = isRecurringSchedule(schedule);
+  if (recurring && occurrenceDate) {
+    const body = el('div', { style: 'display:grid;gap:10px;' }, [
+      el('p', {
+        style: 'font-size:var(--text-sm);color:var(--text-secondary);line-height:1.5;',
+        textContent: `"${schedule.title}" repeats (${formatRecurrenceLabel(schedule)}). Would you like to remove only the ${occurrenceDate} occurrence or delete the entire recurring series?`,
+      }),
+    ]);
+
+    openModal({
+      title: 'Delete Recurring Schedule',
+      content: body,
+      footerButtons: [
+        el('button', { className: 'btn btn-secondary', type: 'button', textContent: 'Cancel', onClick: closeDialog }),
+        el('button', {
+          className: 'btn btn-secondary',
+          type: 'button',
+          textContent: `Skip Only ${occurrenceDate}`,
+          onClick: async () => {
+            await storage.excludeScheduleOccurrence(schedule, occurrenceDate);
+            closeDialog();
+            showToast({ title: 'Occurrence skipped', message: `Removed ${occurrenceDate} from series.`, type: 'info' });
+            if (onDeleted) onDeleted();
+          },
+        }),
+        el('button', {
+          className: 'btn btn-danger',
+          type: 'button',
+          textContent: 'Delete Entire Series',
+          onClick: async () => {
+            await storage.remove(COLLECTIONS.SCHEDULES, schedule.id);
+            closeDialog();
+            showToast({ title: 'Recurring schedule deleted', type: 'info' });
+            if (onDeleted) onDeleted();
+          },
+        }),
+      ],
+    });
+    return;
+  }
+
+  const ok = await confirmDialog({
+    title: 'Delete Schedule',
+    message: `Delete "${schedule.title}"? This action will sync to Google Sheets.`,
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (ok) {
+    await storage.remove(COLLECTIONS.SCHEDULES, schedule.id);
+    showToast({ title: 'Schedule deleted', type: 'info' });
+    if (onDeleted) onDeleted();
+  }
+}
+
+export async function openScheduleModal(
+  existing = null,
+  { defaultDate = '', defaultStartTime = '', defaultEndTime = '', duplicateMode = false, onSaved = null } = {}
+) {
+  const [prefs, allExisting] = await Promise.all([
+    storage.getPreferences(),
+    storage.getAll(COLLECTIONS.SCHEDULES),
+  ]);
   const categories = [...new Set([...SCHEDULE_CATEGORIES, ...(prefs.customScheduleCategories || [])])];
 
-  const titleInput = el('input', { className: 'form-control', id: 'sch-title', type: 'text', value: existing?.title || '', placeholder: 'e.g., Deep Work Block' });
+  const isEditing = Boolean(existing && !duplicateMode);
+  const initialTitle = existing ? (duplicateMode ? `${existing.title} (Copy)` : existing.title) : '';
+
+  const titleInput = el('input', { className: 'form-control', id: 'sch-title', type: 'text', value: initialTitle, placeholder: 'e.g., Deep Work Block or CS101 Lecture' });
   const descInput = el('textarea', { className: 'form-textarea', id: 'sch-desc', placeholder: 'Notes, agenda, or goals...' });
   descInput.value = existing?.description || '';
   const dateInput = el('input', { className: 'form-control', id: 'sch-date', type: 'date', value: existing?.date || defaultDate || todayDateStr() });
-  const startInput = el('input', { className: 'form-control', id: 'sch-start', type: 'time', value: existing?.startTime || '09:00' });
-  const endInput = el('input', { className: 'form-control', id: 'sch-end', type: 'time', value: existing?.endTime || '10:00' });
+  const startInput = el('input', { className: 'form-control', id: 'sch-start', type: 'time', value: existing?.startTime || defaultStartTime || '09:00' });
+  const endInput = el('input', { className: 'form-control', id: 'sch-end', type: 'time', value: existing?.endTime || defaultEndTime || '10:00' });
   const catSelect = buildSelect('sch-cat', [...categories, '__custom__'], existing?.category || 'Study');
   const customCatInput = el('input', { className: 'form-control', id: 'sch-custom-cat', type: 'text', placeholder: 'Enter custom category name', hidden: true });
   const prioSelect = buildSelect('sch-prio', ['low', 'medium', 'high', 'urgent'], existing?.priority || 'medium');
-  const statusSelect = buildSelect('sch-status', SCHEDULE_STATUSES, existing?.status || 'Scheduled');
+  const statusSelect = buildSelect('sch-status', SCHEDULE_STATUSES, duplicateMode ? 'Scheduled' : (existing?.status || 'Scheduled'));
   const locInput = el('input', { className: 'form-control', id: 'sch-loc', type: 'text', value: existing?.location || '', placeholder: 'Room, link, or address' });
   const remSelect = buildSelect('sch-rem', REMINDER_OPTIONS, existing?.reminderMinutes ?? prefs.defaultReminderMinutes ?? '15');
+
+  // Recurrence controls
+  const recSelect = buildSelect('sch-rec', RECURRENCE_OPTIONS, existing?.recurrence || 'none');
+  const intervalInput = el('input', {
+    className: 'form-control',
+    id: 'sch-rec-interval',
+    type: 'number',
+    min: '1',
+    max: '365',
+    value: String(existing?.recurrenceInterval || 1),
+  });
+  const recEndInput = el('input', {
+    className: 'form-control',
+    id: 'sch-rec-end',
+    type: 'date',
+    value: existing?.recurrenceEndDate || '',
+  });
+  const selectedDays = new Set(Array.isArray(existing?.recurrenceDays) ? existing.recurrenceDays : []);
+
+  const dayChipsWrap = el('div', { className: 'weekday-chip-row' });
+  const renderDayChips = () => {
+    dayChipsWrap.replaceChildren(
+      ...WEEKDAY_CODES.map((d) =>
+        el('button', {
+          type: 'button',
+          className: `weekday-chip ${selectedDays.has(d.code) ? 'active' : ''}`,
+          textContent: d.short,
+          onClick: () => {
+            if (selectedDays.has(d.code)) selectedDays.delete(d.code);
+            else selectedDays.add(d.code);
+            renderDayChips();
+            updateConflictPreview();
+          },
+        })
+      )
+    );
+  };
+  renderDayChips();
+
+  const recOptionsWrap = el('div', { className: 'form-group full', style: 'display:grid;gap:10px;padding:12px;border-radius:var(--radius-md);background:var(--bg-surface-alt);border:1px solid var(--border-subtle);' }, [
+    el('div', { className: 'form-grid' }, [
+      formField({ label: 'Repeat Every (Interval)', id: 'sch-rec-interval', inputEl: intervalInput }),
+      formField({ label: 'Repeat Until (optional)', id: 'sch-rec-end', inputEl: recEndInput }),
+    ]),
+    el('div', { id: 'sch-rec-days-wrap' }, [
+      el('div', { className: 'form-label', style: 'margin-bottom:6px;', textContent: 'Repeat on Days (Weekly / Custom)' }),
+      dayChipsWrap,
+    ]),
+  ]);
+
+  const syncRecVisibility = () => {
+    const val = recSelect.value;
+    recOptionsWrap.hidden = val === 'none';
+    const daysWrap = recOptionsWrap.querySelector('#sch-rec-days-wrap');
+    if (daysWrap) {
+      daysWrap.hidden = !['weekly', 'custom'].includes(val);
+    }
+  };
+  syncRecVisibility();
 
   const customOption = catSelect.querySelector('option[value="__custom__"]');
   if (customOption) customOption.textContent = '+ Add Custom Category...';
@@ -42,7 +181,49 @@ export async function openScheduleModal(existing = null, { defaultDate = '', onS
     customCatInput.hidden = catSelect.value !== '__custom__';
   });
 
+  const conflictBanner = el('div', { className: 'system-banner banner-warning', hidden: true });
   const errorBox = el('div', { className: 'form-error', hidden: true });
+
+  const buildCandidatePayload = (categoryVal) => ({
+    title: titleInput.value,
+    description: descInput.value,
+    date: dateInput.value,
+    startTime: startInput.value,
+    endTime: endInput.value,
+    category: categoryVal,
+    priority: prioSelect.value,
+    status: statusSelect.value,
+    location: locInput.value,
+    reminderMinutes: remSelect.value,
+    recurrence: recSelect.value,
+    recurrenceInterval: Number(intervalInput.value || 1),
+    recurrenceDays: [...selectedDays],
+    recurrenceEndDate: recEndInput.value,
+    recurrenceExceptions: isEditing ? (existing?.recurrenceExceptions || []) : [],
+    completedDates: isEditing ? (existing?.completedDates || []) : [],
+  });
+
+  const updateConflictPreview = () => {
+    const candidate = buildCandidatePayload(catSelect.value);
+    const conflicts = findScheduleConflicts(candidate, allExisting, isEditing ? existing.id : null);
+    if (conflicts.length > 0) {
+      const first = conflicts[0];
+      const more = conflicts.length > 1 ? ` (+${conflicts.length - 1} more)` : '';
+      conflictBanner.textContent = `Schedule Conflict: Overlaps with "${first.schedule.title}" (${first.schedule.startTime}–${first.schedule.endTime}) on ${first.conflictDate}${more}.`;
+      conflictBanner.hidden = false;
+    } else {
+      conflictBanner.hidden = true;
+    }
+  };
+
+  [dateInput, startInput, endInput, statusSelect, recSelect, intervalInput, recEndInput].forEach((node) => {
+    node.addEventListener('change', () => {
+      syncRecVisibility();
+      updateConflictPreview();
+    });
+  });
+
+  updateConflictPreview();
 
   const form = el('form', { className: 'form-grid', id: 'schedule-form' }, [
     formField({ label: 'Schedule Title *', id: 'sch-title', inputEl: titleInput, full: true }),
@@ -54,8 +235,10 @@ export async function openScheduleModal(existing = null, { defaultDate = '', onS
     formField({ label: 'Status', id: 'sch-status', inputEl: statusSelect }),
     formField({ label: 'Location', id: 'sch-loc', inputEl: locInput }),
     formField({ label: 'Reminder', id: 'sch-rem', inputEl: remSelect }),
+    formField({ label: 'Recurrence', id: 'sch-rec', inputEl: recSelect, full: true }),
+    recOptionsWrap,
     formField({ label: 'Description', id: 'sch-desc', inputEl: descInput, full: true }),
-    el('div', { className: 'form-group full' }, [errorBox]),
+    el('div', { className: 'form-group full' }, [conflictBanner, errorBox]),
   ]);
 
   const handleSave = async () => {
@@ -73,34 +256,22 @@ export async function openScheduleModal(existing = null, { defaultDate = '', onS
         await storage.updatePreferences({ customScheduleCategories: nextCustom });
       }
 
-      const payload = {
-        title: titleInput.value,
-        description: descInput.value,
-        date: dateInput.value,
-        startTime: startInput.value,
-        endTime: endInput.value,
-        category,
-        priority: prioSelect.value,
-        status: statusSelect.value,
-        location: locInput.value,
-        reminderMinutes: remSelect.value,
-      };
+      const payload = buildCandidatePayload(category);
+      const conflicts = findScheduleConflicts(payload, allExisting, isEditing ? existing.id : null);
 
-      const allExisting = await storage.getAll(COLLECTIONS.SCHEDULES);
-      const overlaps = allExisting.filter((s) => schedulesOverlap({ ...payload, id: existing?.id || '__new__' }, s));
-
-      if (existing) {
+      if (isEditing) {
         await storage.update(COLLECTIONS.SCHEDULES, existing.id, payload);
         showToast({ title: 'Schedule updated', message: payload.title, type: 'success' });
       } else {
         await storage.create(COLLECTIONS.SCHEDULES, payload);
-        showToast({ title: 'Schedule created', message: payload.title, type: 'success' });
+        showToast({ title: duplicateMode ? 'Schedule duplicated' : 'Schedule created', message: payload.title, type: 'success' });
       }
 
-      if (overlaps.length > 0) {
+      if (conflicts.length > 0) {
+        const first = conflicts[0];
         showToast({
-          title: 'Schedule overlap detected',
-          message: `Overlaps with "${overlaps[0].title}" (${overlaps[0].startTime}-${overlaps[0].endTime}).`,
+          title: 'Schedule overlap warning',
+          message: `Overlaps with "${first.schedule.title}" (${first.schedule.startTime}–${first.schedule.endTime}) on ${first.conflictDate}.`,
           type: 'warning',
           duration: 5000,
         });
@@ -120,11 +291,17 @@ export async function openScheduleModal(existing = null, { defaultDate = '', onS
   });
 
   openModal({
-    title: existing ? 'Edit Schedule' : 'New Schedule',
+    title: isEditing ? 'Edit Schedule' : duplicateMode ? 'Duplicate Schedule' : 'New Schedule',
+    size: 'lg',
     content: form,
     footerButtons: [
       el('button', { className: 'btn btn-secondary', type: 'button', textContent: 'Cancel', onClick: closeDialog }),
-      el('button', { className: 'btn btn-primary', type: 'button', textContent: existing ? 'Save Changes' : 'Create Schedule', onClick: handleSave }),
+      el('button', {
+        className: 'btn btn-primary',
+        type: 'button',
+        textContent: isEditing ? 'Save Changes' : duplicateMode ? 'Save Duplicate' : 'Create Schedule',
+        onClick: handleSave,
+      }),
     ],
   });
 }
@@ -138,25 +315,24 @@ export async function renderSchedulesModule(container) {
   const categories = [...new Set([...SCHEDULE_CATEGORIES, ...(prefs.customScheduleCategories || []), ...schedules.map((s) => s.category)])];
 
   const overlapIds = new Set();
-  for (let i = 0; i < schedules.length; i++) {
-    for (let j = i + 1; j < schedules.length; j++) {
-      if (schedulesOverlap(schedules[i], schedules[j])) {
-        overlapIds.add(schedules[i].id);
-        overlapIds.add(schedules[j].id);
-      }
+  for (const s of schedules) {
+    if (findScheduleConflicts(s, schedules, s.id).length > 0) {
+      overlapIds.add(s.id);
     }
   }
 
   const filtered = schedules
     .filter((s) => {
-      if (state.timeframe === 'today' && s.date !== today) return false;
-      if (state.timeframe === 'upcoming' && s.date < today) return false;
-      if (state.timeframe === 'past' && s.date >= today) return false;
+      const recurring = isRecurringSchedule(s);
+      if (state.timeframe === 'today' && s.date !== today && !recurring) return false;
+      if (state.timeframe === 'upcoming' && s.date < today && !recurring) return false;
+      if (state.timeframe === 'recurring' && !recurring) return false;
+      if (state.timeframe === 'past' && (s.date >= today || recurring)) return false;
       if (state.category !== 'all' && s.category !== state.category) return false;
       if (state.priority !== 'all' && s.priority !== state.priority) return false;
       if (state.search) {
         const q = state.search.toLowerCase();
-        const hay = `${s.title} ${s.description} ${s.location} ${s.category}`.toLowerCase();
+        const hay = `${s.title} ${s.description} ${s.location} ${s.category} ${formatRecurrenceLabel(s)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -205,6 +381,7 @@ export async function renderSchedulesModule(container) {
     [
       { id: 'upcoming', label: 'Upcoming' },
       { id: 'today', label: 'Today' },
+      { id: 'recurring', label: 'Recurring' },
       { id: 'past', label: 'Past' },
       { id: 'all', label: 'All' },
     ].map((tab) =>
@@ -226,7 +403,7 @@ export async function renderSchedulesModule(container) {
       emptyState({
         icon: 'clock',
         title: 'No schedules match your filter',
-        description: 'Time-block your study sessions, classes, meetings, and routines.',
+        description: 'Time-block your study sessions, classes, meetings, and recurring routines.',
         actionLabel: 'Add Schedule',
         onAction: () => openScheduleModal(null, { onSaved: rerender }),
       })
@@ -236,36 +413,56 @@ export async function renderSchedulesModule(container) {
     for (const s of visible) {
       const isOverlap = overlapIds.has(s.id);
       const isToday = s.date === today;
-      const row = el('div', { className: `record-row ${isOverlap ? 'is-overlap' : ''}` }, [
+      const recurringLabel = formatRecurrenceLabel(s);
+      const isDone = isScheduleCompletedOnDate(s, today);
+      const durMins = getScheduleDurationMinutes(s);
+      const catColor = getCategoryColor(s.category);
+
+      const row = el('div', {
+        className: `record-row ${isOverlap ? 'is-overlap' : ''}`,
+        style: `border-left:4px solid ${isOverlap ? 'var(--status-warning)' : catColor};`,
+      }, [
         el('div', { className: 'record-main' }, [
           el('div', { className: 'record-content' }, [
             el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-              el('span', { className: 'record-title', textContent: s.title }),
+              el('span', { className: `record-title ${isDone ? 'completed' : ''}`, textContent: s.title }),
               isToday ? el('span', { className: 'badge badge-accent', textContent: 'Today' }) : null,
-              isOverlap ? el('span', { className: 'badge badge-warning', textContent: 'Overlap' }) : null,
+              recurringLabel ? el('span', { className: 'badge badge-info', textContent: `↻ ${recurringLabel}` }) : null,
+              isOverlap ? el('span', { className: 'badge badge-warning', textContent: 'Conflict' }) : null,
               el('span', { className: `badge ${priorityBadgeClass(s.priority)}`, textContent: s.priority }),
               el('span', { className: 'badge badge-neutral', textContent: s.category }),
-              el('span', { className: `badge ${s.status === 'Completed' ? 'badge-success' : 'badge-neutral'}`, textContent: s.status }),
+              el('span', { className: `badge ${isDone ? 'badge-success' : 'badge-neutral'}`, textContent: isDone ? 'Completed' : s.status }),
             ]),
             s.description ? el('div', { className: 'record-desc', textContent: s.description }) : null,
             el('div', { className: 'record-meta' }, [
-              el('span', { textContent: `${formatDateDisplay(s.date, prefs.dateFormat)} • ${formatTimeDisplay(s.startTime, prefs.timeFormat)} – ${formatTimeDisplay(s.endTime, prefs.timeFormat)}` }),
+              el('span', { textContent: `${formatDateDisplay(s.date, prefs.dateFormat)} • ${formatTimeDisplay(s.startTime, prefs.timeFormat)} – ${formatTimeDisplay(s.endTime, prefs.timeFormat)}${durMins ? ` (${durMins}m)` : ''}` }),
               s.location ? el('span', { textContent: `• ${s.location}` }) : null,
+              s.reminderMinutes && s.reminderMinutes !== 'none' ? el('span', { textContent: `• Reminder ${s.reminderMinutes}m` }) : null,
             ]),
           ]),
         ]),
         el('div', { className: 'record-actions' }, [
-          s.status !== 'Completed'
-            ? el('button', {
-                className: 'btn btn-ghost btn-xs',
-                type: 'button',
-                title: 'Mark Completed',
-                onClick: async () => {
-                  await storage.update(COLLECTIONS.SCHEDULES, s.id, { status: 'Completed' });
-                  rerender();
-                },
-              }, [createIcon('check', 14), 'Done'])
-            : null,
+          el('button', {
+            className: 'btn btn-ghost btn-xs',
+            type: 'button',
+            title: isDone ? 'Mark Incomplete' : 'Mark Completed',
+            onClick: async () => {
+              await storage.toggleScheduleCompletion(s, today);
+              rerender();
+            },
+          }, [createIcon('check', 14), isDone ? 'Undo' : 'Done']),
+          el('button', {
+            className: 'icon-btn',
+            type: 'button',
+            title: 'Start focus timer',
+            onClick: () => startActivityTimer({ title: s.title, category: s.category, scheduleId: s.id }),
+          }, createIcon('play', 15)),
+          el('button', {
+            className: 'icon-btn',
+            type: 'button',
+            title: 'Duplicate schedule',
+            onClick: () => openScheduleModal(s, { duplicateMode: true, onSaved: rerender }),
+          }, createIcon('copy', 15)),
           el('button', {
             className: 'icon-btn',
             type: 'button',
@@ -276,19 +473,7 @@ export async function renderSchedulesModule(container) {
             className: 'icon-btn',
             type: 'button',
             title: 'Delete schedule',
-            onClick: async () => {
-              const ok = await confirmDialog({
-                title: 'Delete Schedule',
-                message: `Delete "${s.title}"? This action will sync to Google Sheets.`,
-                confirmLabel: 'Delete',
-                danger: true,
-              });
-              if (ok) {
-                await storage.remove(COLLECTIONS.SCHEDULES, s.id);
-                showToast({ title: 'Schedule deleted', type: 'info' });
-                rerender();
-              }
-            },
+            onClick: () => deleteScheduleWithRecurrencePrompt(s, null, rerender),
           }, createIcon('trash', 15)),
         ]),
       ]);
@@ -314,8 +499,8 @@ export async function renderSchedulesModule(container) {
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
       el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Schedules' }),
-        el('p', { textContent: `${schedules.length} total routines & time blocks • ${overlapIds.size ? `${overlapIds.size} overlapping` : 'No overlaps detected'}` }),
+        el('h2', { textContent: 'My Schedules' }),
+        el('p', { textContent: `${schedules.length} routines & time blocks • ${overlapIds.size ? `${overlapIds.size} with conflicts` : 'No conflicts detected'}` }),
       ]),
       el('div', { className: 'module-actions' }, [
         seg,

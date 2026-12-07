@@ -6,10 +6,11 @@ import { themeManager } from './theme.js';
 
 const SIDEBAR_COLLAPSE_KEY = 'ppa_sidebar_collapsed';
 
-export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, onAccountClick }) {
+export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, onAccountClick, onThemeChange }) {
   const shell = document.getElementById('app-shell');
   const collapseBtn = document.getElementById('sidebar-collapse-btn');
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const mobileMoreBtn = document.getElementById('mobile-more-btn');
   const backdrop = document.getElementById('sidebar-backdrop');
 
   // Restore sidebar collapse state
@@ -38,9 +39,13 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
     shell.classList.toggle('mobile-sidebar-open');
   });
 
+  mobileMoreBtn?.addEventListener('click', () => {
+    shell.classList.toggle('mobile-sidebar-open');
+  });
+
   backdrop?.addEventListener('click', closeMobileSidebar);
 
-  document.querySelectorAll('#sidebar-nav .nav-item').forEach((link) => {
+  document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((link) => {
     link.addEventListener('click', closeMobileSidebar);
   });
 
@@ -89,7 +94,9 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
 
   document.querySelectorAll('[data-theme-option]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      themeManager.applyTheme(btn.dataset.themeOption);
+      const nextTheme = btn.dataset.themeOption;
+      themeManager.applyTheme(nextTheme);
+      if (onThemeChange) onThemeChange(nextTheme);
       closeAllMenus();
     });
   });
@@ -115,6 +122,14 @@ export function setActiveNavRoute(route, meta = {}) {
   document.querySelectorAll('#sidebar-nav .nav-item').forEach((item) => {
     item.classList.toggle('active', item.dataset.route === route);
   });
+  const primaryBottomRoutes = ['overview', 'timetable', 'tasks', 'time-tracker'];
+  document.querySelectorAll('#mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((item) => {
+    item.classList.toggle('active', item.dataset.route === route);
+  });
+  const moreBtn = document.getElementById('mobile-more-btn');
+  if (moreBtn) {
+    moreBtn.classList.toggle('active', !primaryBottomRoutes.includes(route));
+  }
   const titleEl = document.getElementById('topbar-title');
   const subEl = document.getElementById('topbar-subtitle');
   if (titleEl && meta.title) titleEl.textContent = meta.title;

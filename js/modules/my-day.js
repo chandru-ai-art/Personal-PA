@@ -5,6 +5,7 @@ import { COLLECTIONS } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { el, priorityBadgeClass, priorityWeight } from '../utils/helpers.js';
 import { formatDateDisplay, formatTimeDisplay, todayDateStr } from '../utils/dates.js';
+import { expandScheduleOccurrences } from '../utils/recurrence.js';
 import { createIcon } from '../ui/icons.js';
 import { emptyState } from '../ui/components.js';
 import { closeDialog, openModal } from '../ui/dialogs.js';
@@ -48,9 +49,7 @@ export async function renderMyDayModule(container) {
   const today = todayDateStr();
   const rerender = () => renderMyDayModule(container);
 
-  const todaySchedules = schedules
-    .filter((s) => s.date === today)
-    .sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+  const todaySchedules = expandScheduleOccurrences(schedules, today, today);
 
   const myDayTasks = todos
     .filter((t) => t.myDay || t.dueDate === today)
@@ -61,7 +60,7 @@ export async function renderMyDayModule(container) {
 
   const pendingToday = myDayTasks.filter((t) => t.status !== 'completed');
   const completedTodayTasks = myDayTasks.filter((t) => t.status === 'completed');
-  const completedTodaySchedules = todaySchedules.filter((s) => s.status === 'Completed');
+  const completedTodaySchedules = todaySchedules.filter((s) => s.completedOnDate || s.effectiveStatus === 'Completed');
 
   const totalItems = todaySchedules.length + myDayTasks.length;
   const doneItems = completedTodaySchedules.length + completedTodayTasks.length;
@@ -107,28 +106,28 @@ export async function renderMyDayModule(container) {
           todaySchedules.length === 0
             ? emptyState({ icon: 'clock', title: 'No schedules today', description: 'Plan your time blocks for today.' })
             : el('div', { className: 'compact-list' },
-                todaySchedules.map((s) =>
-                  el('div', { className: 'compact-row' }, [
+                todaySchedules.map((s) => {
+                  const master = schedules.find((x) => x.id === s.id) || s;
+                  const isDone = Boolean(s.completedOnDate || s.effectiveStatus === 'Completed');
+                  return el('div', { className: 'compact-row' }, [
                     el('div', { className: 'compact-row-main' }, [
                       el('input', {
                         type: 'checkbox',
                         className: 'ppa-checkbox',
-                        checked: s.status === 'Completed',
+                        checked: isDone,
                         onChange: async () => {
-                          await storage.update(COLLECTIONS.SCHEDULES, s.id, {
-                            status: s.status === 'Completed' ? 'Scheduled' : 'Completed',
-                          });
+                          await storage.toggleScheduleCompletion(master, today);
                           rerender();
                         },
                       }),
                       el('div', { style: 'min-width:0;' }, [
-                        el('div', { className: `compact-row-title ${s.status === 'Completed' ? 'done' : ''}`, textContent: s.title }),
+                        el('div', { className: `compact-row-title ${isDone ? 'done' : ''}`, textContent: s.title }),
                         el('div', { style: 'font-size:11px;color:var(--text-muted);', textContent: `${formatTimeDisplay(s.startTime, prefs.timeFormat)} – ${formatTimeDisplay(s.endTime, prefs.timeFormat)} • ${s.category}` }),
                       ]),
                     ]),
                     el('span', { className: `badge ${priorityBadgeClass(s.priority)}`, textContent: s.priority }),
-                  ])
-                )
+                  ]);
+                })
               )
         ),
       ]),

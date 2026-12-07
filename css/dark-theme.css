@@ -1,77 +1,78 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #0f131a;
-  --bg-surface: #161b24;
-  --bg-surface-alt: #1b212c;
-  --bg-elevated: #1e2532;
-  --bg-hover: #232b3a;
-  --bg-active: #2a3344;
-  --bg-sidebar: #131820;
-  --bg-topbar: rgba(22, 27, 36, 0.88);
-  --bg-input: #11161f;
-  --bg-skeleton: #232b3a;
+  /* Aurora Dark Theme */
+  --bg-canvas: #111827;
+  --bg-surface: #1F2937;
+  --bg-surface-alt: #182230;
+  --bg-elevated: #1F2937;
+  --bg-hover: #273446;
+  --bg-active: #303E52;
+  --bg-sidebar: #161F2C;
+  --bg-topbar: rgba(31, 41, 55, 0.90);
+  --bg-input: #111827;
+  --bg-skeleton: #374151;
 
-  --text-primary: #edf2f7;
-  --text-secondary: #a8b3c4;
-  --text-muted: #7c8799;
-  --text-faint: #586375;
+  --text-primary: #F9FAFB;
+  --text-secondary: #D1D5DB;
+  --text-muted: #9CA3AF;
+  --text-faint: #6B7280;
 
-  --border-subtle: rgba(237, 242, 247, 0.07);
-  --border-default: rgba(237, 242, 247, 0.12);
-  --border-strong: rgba(237, 242, 247, 0.22);
+  --border-subtle: #374151;
+  --border-default: #4B5563;
+  --border-strong: #6B7280;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
-  --shadow-lg: 0 24px 54px rgba(0, 0, 0, 0.56);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 24px 54px rgba(0, 0, 0, 0.58);
 
-  /* Semantic Status Colors (tuned for dark contrast) */
-  --status-success: #34d399;
-  --status-success-bg: rgba(52, 211, 153, 0.14);
-  --status-warning: #fbbf24;
-  --status-warning-bg: rgba(251, 191, 36, 0.14);
-  --status-danger: #f87171;
-  --status-danger-bg: rgba(248, 113, 113, 0.14);
-  --status-info: #60a5fa;
-  --status-info-bg: rgba(96, 165, 250, 0.14);
+  /* Semantic Status Colors (Aurora Palette tuned for dark contrast) */
+  --status-success: #34D399;
+  --status-success-bg: rgba(52, 211, 153, 0.16);
+  --status-warning: #FBBF24;
+  --status-warning-bg: rgba(251, 191, 36, 0.16);
+  --status-danger: #FB7185;
+  --status-danger-bg: rgba(251, 113, 133, 0.16);
+  --status-info: #38BDF8;
+  --status-info-bg: rgba(56, 189, 248, 0.16);
 
-  --backdrop-color: rgba(4, 7, 13, 0.68);
+  --backdrop-color: rgba(3, 7, 18, 0.72);
 }
 
 :root[data-theme="dark"][data-accent="indigo"] {
-  --accent-primary: #6366f1;
-  --accent-primary-hover: #818cf8;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --accent-text: #818cf8;
+  --accent-primary: #6366F1;
+  --accent-primary-hover: #818CF8;
+  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-text: #A5B4FC;
 }
 :root[data-theme="dark"][data-accent="blue"] {
-  --accent-primary: #3b82f6;
-  --accent-primary-hover: #60a5fa;
-  --accent-soft: rgba(59, 130, 246, 0.16);
-  --accent-text: #60a5fa;
+  --accent-primary: #38BDF8;
+  --accent-primary-hover: #7DD3FC;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-text: #38BDF8;
 }
 :root[data-theme="dark"][data-accent="emerald"] {
-  --accent-primary: #10b981;
-  --accent-primary-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.16);
-  --accent-text: #34d399;
+  --accent-primary: #34D399;
+  --accent-primary-hover: #6EE7B7;
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-text: #34D399;
 }
 :root[data-theme="dark"][data-accent="violet"] {
-  --accent-primary: #8b5cf6;
-  --accent-primary-hover: #a78bfa;
-  --accent-soft: rgba(139, 92, 246, 0.16);
-  --accent-text: #a78bfa;
+  --accent-primary: #A78BFA;
+  --accent-primary-hover: #C4B5FD;
+  --accent-soft: rgba(167, 139, 250, 0.18);
+  --accent-text: #A78BFA;
 }
 :root[data-theme="dark"][data-accent="rose"] {
-  --accent-primary: #f43f5e;
-  --accent-primary-hover: #fb7185;
-  --accent-soft: rgba(244, 63, 94, 0.16);
-  --accent-text: #fb7185;
+  --accent-primary: #FB7185;
+  --accent-primary-hover: #FDA4AF;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-text: #FB7185;
 }
 :root[data-theme="dark"][data-accent="amber"] {
-  --accent-primary: #f59e0b;
-  --accent-primary-hover: #fbbf24;
-  --accent-soft: rgba(245, 158, 11, 0.16);
-  --accent-text: #fbbf24;
+  --accent-primary: #FBBF24;
+  --accent-primary-hover: #FCD34D;
+  --accent-soft: rgba(251, 191, 36, 0.16);
+  --accent-text: #FBBF24;
 }

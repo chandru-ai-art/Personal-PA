@@ -1,13 +1,13 @@
 {
-  "name": "Personal PA — Productivity Command Center",
+  "name": "Aurora Productivity — Personal PA",
   "short_name": "Personal PA",
-  "description": "Offline-first personal productivity assistant synchronized with Google Sheets and backed up to Google Drive.",
+  "description": "Offline-first personal productivity & timetable platform synchronized with Google Sheets and backed up to Google Drive.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f5f6f8",
-  "theme_color": "#4f46e5",
+  "background_color": "#F5F5FF",
+  "theme_color": "#6366F1",
   "categories": ["productivity", "utilities"],
   "icons": [
     {

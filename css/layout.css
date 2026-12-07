@@ -42,16 +42,16 @@
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius-md);
-  background: var(--accent-primary);
+  background: linear-gradient(135deg, var(--aurora-indigo), var(--aurora-lavender));
   color: var(--accent-contrast);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
 }
 
 .brand-text {
@@ -381,5 +381,10 @@
 }
 
 .sidebar-backdrop {
+  display: none;
+}
+
+/* Mobile Bottom Navigation Bar */
+.mobile-bottom-nav {
   display: none;
 }

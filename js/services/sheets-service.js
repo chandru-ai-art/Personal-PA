@@ -126,6 +126,9 @@ export function recordToRow(collection, rec) {
         rec.startTime || '', rec.endTime || '', rec.category || 'Other',
         rec.priority || 'medium', rec.location || '', rec.status || 'Scheduled',
         rec.reminderMinutes ?? 'none', createdAt, updatedAt, deletedAt,
+        rec.recurrence || 'none', String(rec.recurrenceInterval ?? 1),
+        toListStr(rec.recurrenceDays), rec.recurrenceEndDate || '',
+        toListStr(rec.recurrenceExceptions), toListStr(rec.completedDates),
       ];
     case COLLECTIONS.TODOS:
       return [
@@ -163,6 +166,20 @@ export function recordToRow(collection, rec) {
       return [
         rec.id, rec.habitId || '', rec.date || '', toBoolStr(rec.completed !== false),
         rec.notes || '', rec.status || 'completed', createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.GOALS:
+      return [
+        rec.id, rec.title || '', rec.description || '', rec.category || 'Personal',
+        rec.targetDate || '', String(rec.targetValue ?? 100), String(rec.currentValue ?? 0),
+        rec.unit || '%', String(rec.progress ?? 0), rec.priority || 'medium',
+        rec.status || 'In Progress', String(rec.milestoneYear || ''), createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.TIME_LOGS:
+      return [
+        rec.id, rec.title || '', rec.category || 'Other', rec.scheduleId || '',
+        rec.taskId || '', rec.date || '', rec.startTime || '', rec.endTime || '',
+        String(rec.durationSeconds ?? 0), rec.notes || '', rec.status || 'completed',
+        createdAt, updatedAt, deletedAt,
       ];
     case COLLECTIONS.SETTINGS:
       return [
@@ -224,6 +241,12 @@ export function rowToRecord(collection, row = []) {
         location: c(8),
         status: c(9, 'Scheduled'),
         reminderMinutes: c(10, 'none'),
+        recurrence: c(14, 'none') || 'none',
+        recurrenceInterval: Number(c(15, '1')) || 1,
+        recurrenceDays: fromListStr(c(16)),
+        recurrenceEndDate: c(17),
+        recurrenceExceptions: fromListStr(c(18)),
+        completedDates: fromListStr(c(19)),
         ...base(11, 12, 13),
       };
     case COLLECTIONS.TODOS:
@@ -306,6 +329,37 @@ export function rowToRecord(collection, row = []) {
         notes: c(4),
         status: c(5, 'completed'),
         ...base(6, 7, 8),
+      };
+    case COLLECTIONS.GOALS:
+      return {
+        id,
+        title: c(1),
+        description: c(2),
+        category: c(3, 'Personal'),
+        targetDate: c(4),
+        targetValue: Number(c(5, '100')) || 100,
+        currentValue: Number(c(6, '0')) || 0,
+        unit: c(7, '%'),
+        progress: Number(c(8, '0')) || 0,
+        priority: c(9, 'medium'),
+        status: c(10, 'In Progress'),
+        milestoneYear: c(11),
+        ...base(12, 13, 14),
+      };
+    case COLLECTIONS.TIME_LOGS:
+      return {
+        id,
+        title: c(1),
+        category: c(2, 'Other'),
+        scheduleId: c(3),
+        taskId: c(4),
+        date: c(5),
+        startTime: c(6),
+        endTime: c(7),
+        durationSeconds: Number(c(8, '0')) || 0,
+        notes: c(9),
+        status: c(10, 'completed'),
+        ...base(11, 12, 13),
       };
     case COLLECTIONS.SETTINGS:
       return {
@@ -458,6 +512,10 @@ class GoogleSheetsService {
   }
 
   async validateSpreadsheetStructure(manifest) {
+    const preUpgradeDriveMeta = manifest.lastKnownModifiedTime
+      ? await driveApi.getFileMetadata(manifest.spreadsheetId).catch(() => null)
+      : null;
+
     const meta = await sheetsFetch(
       `${SHEETS_API_BASE}/${encodeURIComponent(manifest.spreadsheetId)}?fields=spreadsheetId,spreadsheetUrl,properties.title,sheets.properties`
     );
@@ -468,6 +526,7 @@ class GoogleSheetsService {
       existingTabs.set(s.properties.title, s.properties.sheetId);
     }
 
+    let upgradedSchema = false;
     const missingCollections = SYNCABLE_COLLECTIONS.filter((col) => !existingTabs.has(SHEET_TABS[col]));
     if (missingCollections.length > 0) {
       const requests = missingCollections.map((col) => ({
@@ -488,6 +547,43 @@ class GoogleSheetsService {
         }
       }
       await this.initializeHeaders(manifest.spreadsheetId, missingCollections);
+      upgradedSchema = true;
+    }
+
+    // Ensure existing tabs (like Schedules after v3 column extension) have updated row-1 headers
+    const presentCollections = SYNCABLE_COLLECTIONS.filter((col) => existingTabs.has(SHEET_TABS[col]) && !missingCollections.includes(col));
+    if (presentCollections.length > 0) {
+      const headerParams = new URLSearchParams();
+      for (const col of presentCollections) {
+        headerParams.append('ranges', `${SHEET_TABS[col]}!1:1`);
+      }
+      const headerRes = await sheetsFetch(
+        `${SHEETS_API_BASE}/${encodeURIComponent(manifest.spreadsheetId)}/values:batchGet?${headerParams.toString()}`
+      );
+      const outdated = [];
+      presentCollections.forEach((col, idx) => {
+        const existingHeader = headerRes.valueRanges?.[idx]?.values?.[0] || [];
+        if (existingHeader.length < SHEET_COLUMNS[col].length) {
+          outdated.push(col);
+        }
+      });
+      if (outdated.length > 0) {
+        await this.initializeHeaders(manifest.spreadsheetId, outdated);
+        upgradedSchema = true;
+      }
+    }
+
+    // If our own schema upgrade was the only modification since lastKnownModifiedTime, advance the timestamp
+    // so syncManager does not misclassify the v3 header/tab migration as a remote device conflict.
+    if (
+      upgradedSchema &&
+      preUpgradeDriveMeta?.modifiedTime &&
+      preUpgradeDriveMeta.modifiedTime === manifest.lastKnownModifiedTime
+    ) {
+      const postUpgradeDriveMeta = await driveApi.getFileMetadata(manifest.spreadsheetId).catch(() => null);
+      if (postUpgradeDriveMeta?.modifiedTime) {
+        manifest.lastKnownModifiedTime = postUpgradeDriveMeta.modifiedTime;
+      }
     }
 
     manifest.tabs = Object.fromEntries(existingTabs.entries());

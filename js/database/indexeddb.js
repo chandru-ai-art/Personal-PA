@@ -11,6 +11,8 @@ export const STORE_NAMES = [
   'notes',
   'habits',
   'habit_logs',
+  'goals',
+  'time_logs',
   'settings',
   'activity_log',
   'sync_metadata',
@@ -43,9 +45,13 @@ class IndexedDBAdapter {
         for (const storeName of STORE_NAMES) {
           if (!db.objectStoreNames.contains(storeName)) {
             const store = db.createObjectStore(storeName, { keyPath: 'id' });
-            if (['schedules', 'todos', 'events', 'projects', 'notes', 'habits', 'habit_logs'].includes(storeName)) {
+            if (['schedules', 'todos', 'events', 'projects', 'notes', 'habits', 'habit_logs', 'goals', 'time_logs'].includes(storeName)) {
               store.createIndex('updatedAt', 'updatedAt', { unique: false });
               store.createIndex('status', 'status', { unique: false });
+            }
+            if (storeName === 'time_logs') {
+              store.createIndex('date', 'date', { unique: false });
+              store.createIndex('category', 'category', { unique: false });
             }
             if (storeName === 'habit_logs') {
               store.createIndex('habitId', 'habitId', { unique: false });

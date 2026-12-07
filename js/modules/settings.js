@@ -2,7 +2,7 @@
  * Module 12: Comprehensive Settings (Google Account, Sheets Sync, Drive Backups, Migration, PWA, Appearance).
  */
 import { APP_CONFIG, getEffectiveGoogleClientId, isGoogleClientConfigured } from '../config.js';
-import { ACCENT_COLORS, REMINDER_OPTIONS } from '../utils/constants.js';
+import { ACCENT_COLORS, REMINDER_OPTIONS, SYNCABLE_COLLECTIONS } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { detectMigrationCandidates, executeMigration, getMigrationStatus } from '../database/migration.js';
 import { googleAuth } from '../auth/google-auth.js';
@@ -215,7 +215,7 @@ export async function renderSettingsModule(container, params = {}) {
             }),
           ]),
           el('div', { style: 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;' }, [
-            el('div', { style: 'flex:1;min-width:240px;' }, [clientIdInput]),
+            el('div', { style: 'flex:1;min-width:0;' }, [clientIdInput]),
             el('button', {
               className: 'btn btn-secondary btn-sm',
               type: 'button',
@@ -358,7 +358,7 @@ export async function renderSettingsModule(container, params = {}) {
               style: 'font-size:var(--text-xs);color:var(--text-muted);margin-top:2px;',
               textContent: sheetsManifest.spreadsheetId
                 ? `Spreadsheet ID: ${sheetsManifest.spreadsheetId} • Last synced: ${syncManager.lastSyncedAt ? formatRelativeTime(syncManager.lastSyncedAt) : 'Never'}`
-                : 'Spreadsheet with 10 structured tabs will be provisioned automatically on first Google sign-in.',
+                : `Spreadsheet with ${SYNCABLE_COLLECTIONS.length} structured tabs will be provisioned automatically on first Google sign-in.`,
             }),
           ]),
           el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
@@ -470,7 +470,7 @@ export async function renderSettingsModule(container, params = {}) {
                   el('div', { className: 'compact-row' }, [
                     el('div', {}, [
                       el('div', { style: 'font-size:var(--text-xs);font-weight:600;', textContent: `${new Date(b.createdAt).toLocaleString()} (${b.reason})` }),
-                      el('div', { style: 'font-size:11px;color:var(--text-muted);', textContent: `Tasks: ${b.counts?.todos ?? 0}, Schedules: ${b.counts?.schedules ?? 0}, Notes: ${b.counts?.notes ?? 0}${b.driveFileId ? ' • Uploaded to Drive' : ' • Local snapshot'}` }),
+                      el('div', { style: 'font-size:11px;color:var(--text-muted);', textContent: `Tasks: ${b.counts?.todos ?? 0}, Schedules: ${b.counts?.schedules ?? 0}, Goals: ${b.counts?.goals ?? 0}, Time Logs: ${b.counts?.time_logs ?? 0}${b.driveFileId ? ' • Uploaded to Drive' : ' • Local snapshot'}` }),
                     ]),
                     el('button', {
                       className: 'btn btn-secondary btn-xs',

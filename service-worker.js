@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v2';
+const CACHE_NAME = 'personal-pa-shell-v3';
 
 const RELATIVE_ASSETS = [
   './',
@@ -26,6 +26,7 @@ const RELATIVE_ASSETS = [
   './js/app.js',
   './js/config.js',
   './js/router.js',
+  './js/vendor/xlsx.full.min.js',
   './js/auth/google-auth.js',
   './js/cloud/backup-manager.js',
   './js/cloud/conflict-manager.js',
@@ -33,6 +34,7 @@ const RELATIVE_ASSETS = [
   './js/cloud/drive-files.js',
   './js/cloud/sync-manager.js',
   './js/services/sheets-service.js',
+  './js/services/excel-service.js',
   './js/database/indexeddb.js',
   './js/database/migration.js',
   './js/database/storage-service.js',
@@ -40,6 +42,7 @@ const RELATIVE_ASSETS = [
   './js/modules/calendar.js',
   './js/modules/dashboard.js',
   './js/modules/events.js',
+  './js/modules/excel-manager.js',
   './js/modules/habits.js',
   './js/modules/my-day.js',
   './js/modules/notes.js',
@@ -48,6 +51,8 @@ const RELATIVE_ASSETS = [
   './js/modules/schedules.js',
   './js/modules/search.js',
   './js/modules/settings.js',
+  './js/modules/time-tracker.js',
+  './js/modules/timetable.js',
   './js/modules/todos.js',
   './js/ui/charts.js',
   './js/ui/components.js',
@@ -59,6 +64,7 @@ const RELATIVE_ASSETS = [
   './js/utils/constants.js',
   './js/utils/dates.js',
   './js/utils/helpers.js',
+  './js/utils/recurrence.js',
   './js/utils/validation.js',
 ];
 

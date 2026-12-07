@@ -213,6 +213,30 @@ class StorageService {
     return updated;
   }
 
+  async toggleScheduleCompletion(schedule, dateStr = null) {
+    const targetDate = dateStr || schedule.date;
+    const recurring = schedule.recurrence && schedule.recurrence !== 'none';
+    if (recurring) {
+      const doneSet = new Set(Array.isArray(schedule.completedDates) ? schedule.completedDates : []);
+      if (doneSet.has(targetDate)) doneSet.delete(targetDate);
+      else doneSet.add(targetDate);
+      return this.update(COLLECTIONS.SCHEDULES, schedule.id, {
+        completedDates: [...doneSet].sort(),
+      });
+    }
+    return this.update(COLLECTIONS.SCHEDULES, schedule.id, {
+      status: schedule.status === 'Completed' ? 'Scheduled' : 'Completed',
+    });
+  }
+
+  async excludeScheduleOccurrence(schedule, dateStr) {
+    const excSet = new Set(Array.isArray(schedule.recurrenceExceptions) ? schedule.recurrenceExceptions : []);
+    excSet.add(dateStr);
+    return this.update(COLLECTIONS.SCHEDULES, schedule.id, {
+      recurrenceExceptions: [...excSet].sort(),
+    });
+  }
+
   async remove(collection, id, { skipActivity = false } = {}) {
     const existing = await idb.get(collection, id);
     if (!existing) return false;

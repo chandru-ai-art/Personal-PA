@@ -1,15 +1,15 @@
-/* Dashboard Module Styles */
+/* Dashboard Module Styles — Aurora Productivity */
 .dashboard-hero {
   padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(167, 139, 250, 0.06) 50%, var(--bg-surface) 100%);
   border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
   margin-bottom: var(--space-5);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
 }
 
 .hero-greeting {
@@ -81,17 +81,18 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   cursor: pointer;
-  transition: border-color var(--transition-fast), transform var(--transition-fast);
+  transition: border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .kpi-card:hover {
-  border-color: var(--border-default);
-  transform: translateY(-1px);
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .kpi-top {
@@ -137,6 +138,11 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-5);
+}
+
+.dashboard-grid > *,
+.kpi-grid > * {
+  min-width: 0;
 }
 
 .col-span-7 { grid-column: span 7; }
@@ -193,6 +199,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .compact-row {
@@ -204,6 +211,8 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface-alt);
   border: 1px solid transparent;
+  min-width: 0;
+  max-width: 100%;
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
 
@@ -224,6 +233,8 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--text-primary);
+  min-width: 0;
+  flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

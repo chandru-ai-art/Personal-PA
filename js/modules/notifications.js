@@ -8,6 +8,7 @@ import { idb } from '../database/indexeddb.js';
 import { storage } from '../database/storage-service.js';
 import { el, generateId } from '../utils/helpers.js';
 import { formatRelativeTime, nowIso, todayDateStr } from '../utils/dates.js';
+import { expandScheduleOccurrences } from '../utils/recurrence.js';
 import { createIcon } from '../ui/icons.js';
 import { router } from '../router.js';
 import { showToast } from '../ui/toast.js';
@@ -91,11 +92,12 @@ class NotificationService {
 
     const now = new Date();
     const today = todayDateStr();
-    const [schedules, todos, events, habits] = await Promise.all([
+    const [schedules, todos, events, habits, goals] = await Promise.all([
       storage.getAll(COLLECTIONS.SCHEDULES),
       storage.getAll(COLLECTIONS.TODOS),
       storage.getAll(COLLECTIONS.EVENTS),
       storage.getAll(COLLECTIONS.HABITS),
+      storage.getAll(COLLECTIONS.GOALS),
     ]);
 
     const checkTrigger = async ({ id, date, time, reminderMinutes, title, route, kind }) => {
@@ -117,9 +119,32 @@ class NotificationService {
       }
     };
 
-    for (const s of schedules) {
-      if (s.date === today && s.status !== 'Completed' && s.status !== 'Cancelled') {
-        await checkTrigger({ id: s.id, date: s.date, time: s.startTime, reminderMinutes: s.reminderMinutes, title: s.title, route: 'schedules', kind: 'Schedule' });
+    const todayOccs = expandScheduleOccurrences(schedules, today, today);
+    for (const s of todayOccs) {
+      if (!s.completedOnDate && s.effectiveStatus !== 'Completed' && s.status !== 'Cancelled') {
+        await checkTrigger({
+          id: s.id,
+          date: today,
+          time: s.startTime,
+          reminderMinutes: s.reminderMinutes,
+          title: s.title,
+          route: 'timetable',
+          kind: 'Schedule',
+        });
+      }
+    }
+
+    for (const g of goals) {
+      if (g.targetDate === today && g.status !== 'Completed') {
+        await checkTrigger({
+          id: g.id,
+          date: today,
+          time: '09:00',
+          reminderMinutes: '0',
+          title: `Goal Target Today: ${g.title}`,
+          route: 'habits',
+          kind: 'Goal',
+        });
       }
     }
 

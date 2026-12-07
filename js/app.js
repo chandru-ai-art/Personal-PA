@@ -100,6 +100,9 @@ async function handleQuickAdd(kind) {
   } else if (kind === 'habit') {
     const { openHabitModal } = await import('./modules/habits.js');
     openHabitModal(null, { onSaved });
+  } else if (kind === 'goal') {
+    const { openGoalModal } = await import('./modules/habits.js');
+    openGoalModal(null, { onSaved });
   }
 }
 
@@ -139,20 +142,26 @@ async function bootstrap() {
     onOpenSearch: openGlobalSearch,
     onSyncClick: () => syncManager.openSyncStatusModal(),
     onAccountClick: () => router.navigate('settings', { tab: 'account' }),
+    onThemeChange: (nextTheme) => {
+      storage.updatePreferences({ theme: nextTheme }).catch(() => {});
+    },
   });
 
   initGlobalSearchShortcut();
 
   // Lazy-loaded route handlers for optimal initial load performance
   router.register('overview', async (c, p) => (await import('./modules/dashboard.js')).renderDashboardModule(c, p));
+  router.register('timetable', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, p));
   router.register('my-day', async (c, p) => (await import('./modules/my-day.js')).renderMyDayModule(c, p));
   router.register('calendar', async (c, p) => (await import('./modules/calendar.js')).renderCalendarModule(c, p));
   router.register('schedules', async (c, p) => (await import('./modules/schedules.js')).renderSchedulesModule(c, p));
   router.register('tasks', async (c, p) => (await import('./modules/todos.js')).renderTodosModule(c, p));
+  router.register('excel', async (c, p) => (await import('./modules/excel-manager.js')).renderExcelManagerModule(c, p));
   router.register('events', async (c, p) => (await import('./modules/events.js')).renderEventsModule(c, p));
   router.register('projects', async (c, p) => (await import('./modules/projects.js')).renderProjectsModule(c, p));
   router.register('notes', async (c, p) => (await import('./modules/notes.js')).renderNotesModule(c, p));
   router.register('habits', async (c, p) => (await import('./modules/habits.js')).renderHabitsModule(c, p));
+  router.register('time-tracker', async (c, p) => (await import('./modules/time-tracker.js')).renderTimeTrackerModule(c, p));
   router.register('analytics', async (c, p) => (await import('./modules/analytics.js')).renderAnalyticsModule(c, p));
   router.register('settings', async (c, p) => (await import('./modules/settings.js')).renderSettingsModule(c, p));
 

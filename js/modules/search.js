@@ -12,10 +12,12 @@ const CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: COLLECTIONS.SCHEDULES, label: 'Schedules', route: 'schedules', icon: 'clock' },
   { id: COLLECTIONS.TODOS, label: 'Tasks', route: 'tasks', icon: 'checkSquare' },
+  { id: COLLECTIONS.GOALS, label: 'Goals', route: 'habits', icon: 'target' },
   { id: COLLECTIONS.EVENTS, label: 'Events', route: 'events', icon: 'calendarRange' },
   { id: COLLECTIONS.PROJECTS, label: 'Projects', route: 'projects', icon: 'folderKanban' },
   { id: COLLECTIONS.NOTES, label: 'Notes', route: 'notes', icon: 'fileText' },
   { id: COLLECTIONS.HABITS, label: 'Habits', route: 'habits', icon: 'flame' },
+  { id: COLLECTIONS.TIME_LOGS, label: 'Time Logs', route: 'time-tracker', icon: 'timer' },
 ];
 
 let isOpen = false;
@@ -36,22 +38,26 @@ export async function openGlobalSearch() {
   isOpen = true;
   activeIndex = 0;
 
-  const [schedules, todos, events, projects, notes, habits] = await Promise.all([
+  const [schedules, todos, events, projects, notes, habits, goals, timeLogs] = await Promise.all([
     storage.getAll(COLLECTIONS.SCHEDULES),
     storage.getAll(COLLECTIONS.TODOS),
     storage.getAll(COLLECTIONS.EVENTS),
     storage.getAll(COLLECTIONS.PROJECTS),
     storage.getAll(COLLECTIONS.NOTES),
     storage.getAll(COLLECTIONS.HABITS),
+    storage.getAll(COLLECTIONS.GOALS),
+    storage.getAll(COLLECTIONS.TIME_LOGS),
   ]);
 
   const index = [
     ...schedules.map((r) => ({ col: COLLECTIONS.SCHEDULES, route: 'schedules', icon: 'clock', title: r.title, sub: `${r.date} ${r.startTime} • ${r.category}`, hay: `${r.title} ${r.description} ${r.category} ${r.location}`.toLowerCase() })),
     ...todos.map((r) => ({ col: COLLECTIONS.TODOS, route: 'tasks', icon: 'checkSquare', title: r.title, sub: `${r.status} • ${r.priority}${r.dueDate ? ` • Due ${r.dueDate}` : ''}`, hay: `${r.title} ${r.description} ${r.category}`.toLowerCase() })),
+    ...goals.map((r) => ({ col: COLLECTIONS.GOALS, route: 'habits', icon: 'target', title: r.title, sub: `${r.progress}% • ${r.status} • ${r.category}`, hay: `${r.title} ${r.description} ${r.category}`.toLowerCase() })),
     ...events.map((r) => ({ col: COLLECTIONS.EVENTS, route: 'events', icon: 'calendarRange', title: r.title, sub: `${r.startDate} • ${r.category}`, hay: `${r.title} ${r.description} ${r.category} ${r.location}`.toLowerCase() })),
     ...projects.map((r) => ({ col: COLLECTIONS.PROJECTS, route: 'projects', icon: 'folderKanban', title: r.title, sub: `${r.status} • ${r.category}`, hay: `${r.title} ${r.description} ${r.category}`.toLowerCase() })),
     ...notes.map((r) => ({ col: COLLECTIONS.NOTES, route: 'notes', icon: 'fileText', title: r.title, sub: `${r.category} • ${(r.content || '').slice(0, 60)}`, hay: `${r.title} ${r.content} ${(r.tags || []).join(' ')} ${r.category}`.toLowerCase() })),
     ...habits.map((r) => ({ col: COLLECTIONS.HABITS, route: 'habits', icon: 'flame', title: r.title, sub: `${r.frequency} • ${(r.completions || []).length} completions`, hay: `${r.title} ${r.description}`.toLowerCase() })),
+    ...timeLogs.map((r) => ({ col: COLLECTIONS.TIME_LOGS, route: 'time-tracker', icon: 'timer', title: r.title, sub: `${r.date} • ${Math.round((r.durationSeconds || 0) / 60)}m • ${r.category}`, hay: `${r.title} ${r.category} ${r.notes}`.toLowerCase() })),
   ];
 
   const input = el('input', {
