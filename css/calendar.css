@@ -429,7 +429,9 @@
 }
 
 .tt-year-card {
-  background: var(--bg-surface);
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-4);
@@ -437,13 +439,14 @@
   flex-direction: column;
   gap: var(--space-3);
   cursor: pointer;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  box-shadow: var(--shadow-xs), inset 0 1px 0 var(--glass-highlight);
+  transition: border-color var(--transition-3d), box-shadow var(--transition-3d), transform var(--transition-3d);
 }
 
 .tt-year-card:hover {
   border-color: var(--accent-primary);
-  box-shadow: var(--shadow-sm);
-  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
 }
 
 .tt-year-card.is-current-month {

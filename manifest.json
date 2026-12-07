@@ -1,12 +1,12 @@
 {
-  "name": "Aurora Productivity — Personal PA",
+  "name": "Personal PA — Futuristic Productivity Command Center",
   "short_name": "Personal PA",
-  "description": "Offline-first personal productivity & timetable platform synchronized with Google Sheets and backed up to Google Drive.",
+  "description": "Offline-first futuristic personal productivity & timetable platform synchronized with Google Sheets and backed up to Google Drive.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#F5F5FF",
+  "background_color": "#0B1020",
   "theme_color": "#6366F1",
   "categories": ["productivity", "utilities"],
   "icons": [

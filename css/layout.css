@@ -1,8 +1,22 @@
-/* Application Shell Layout */
+/* Application Shell Layout & Futuristic Ambient Backdrop */
 .app-shell {
   display: flex;
   min-height: 100vh;
-  background: var(--bg-canvas);
+  background: transparent;
+  position: relative;
+  z-index: var(--z-base);
+}
+
+.ambient-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-ambient);
+  overflow: hidden;
+  background:
+    radial-gradient(640px 420px at 12% 8%, var(--ambient-orb-1), transparent 70%),
+    radial-gradient(560px 400px at 88% 12%, var(--ambient-orb-2), transparent 72%),
+    radial-gradient(620px 460px at 65% 88%, var(--ambient-orb-3), transparent 75%);
 }
 
 /* Sidebar */
@@ -13,6 +27,8 @@
   bottom: 0;
   width: var(--sidebar-width);
   background: var(--bg-sidebar);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
@@ -143,9 +159,10 @@
 }
 
 .nav-item.active {
-  background: var(--accent-soft);
+  background: linear-gradient(90deg, var(--accent-soft), rgba(34, 211, 238, 0.08));
   color: var(--accent-text);
   font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--accent-primary);
 }
 
 .nav-icon {
@@ -375,9 +392,24 @@
 .main-content {
   flex: 1;
   padding: var(--space-6);
-  max-width: 1440px;
+  max-width: 1460px;
   width: 100%;
   margin: 0 auto;
+}
+
+.route-enter {
+  animation: route-enter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .sidebar-backdrop {

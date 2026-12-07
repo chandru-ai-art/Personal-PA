@@ -1,78 +1,89 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Aurora Dark Theme */
-  --bg-canvas: #111827;
-  --bg-surface: #1F2937;
-  --bg-surface-alt: #182230;
-  --bg-elevated: #1F2937;
-  --bg-hover: #273446;
-  --bg-active: #303E52;
-  --bg-sidebar: #161F2C;
-  --bg-topbar: rgba(31, 41, 55, 0.90);
-  --bg-input: #111827;
-  --bg-skeleton: #374151;
+  /* Futuristic Dark Theme */
+  --bg-canvas: #0B1020;
+  --bg-surface: #151D32;
+  --bg-surface-alt: #10172A;
+  --bg-elevated: #1A243D;
+  --bg-glass: rgba(21, 29, 50, 0.72);
+  --bg-glass-strong: rgba(21, 29, 50, 0.88);
+  --bg-hover: rgba(99, 102, 241, 0.12);
+  --bg-active: rgba(99, 102, 241, 0.2);
+  --bg-sidebar: rgba(15, 22, 41, 0.82);
+  --bg-topbar: rgba(11, 16, 32, 0.76);
+  --bg-input: #0F172A;
+  --bg-skeleton: #1E293B;
 
-  --text-primary: #F9FAFB;
-  --text-secondary: #D1D5DB;
-  --text-muted: #9CA3AF;
-  --text-faint: #6B7280;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-faint: #64748B;
 
-  --border-subtle: #374151;
-  --border-default: #4B5563;
-  --border-strong: #6B7280;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-default: rgba(148, 163, 184, 0.24);
+  --border-strong: rgba(148, 163, 184, 0.36);
+  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --glass-glow: rgba(99, 102, 241, 0.22);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.34);
-  --shadow-md: 0 12px 28px rgba(0, 0, 0, 0.44);
-  --shadow-lg: 0 24px 54px rgba(0, 0, 0, 0.58);
+  --secondary-brand: #22D3EE;
+  --accent-secondary: #A78BFA;
 
-  /* Semantic Status Colors (Aurora Palette tuned for dark contrast) */
+  --shadow-xs: 0 2px 6px rgba(2, 6, 23, 0.35);
+  --shadow-sm: 0 8px 24px -4px rgba(2, 6, 23, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-md: 0 16px 36px -6px rgba(2, 6, 23, 0.62), 0 0 24px -6px rgba(99, 102, 241, 0.18);
+  --shadow-lg: 0 28px 64px -10px rgba(2, 6, 23, 0.75), 0 0 36px -10px rgba(34, 211, 238, 0.2);
+
+  /* Semantic Status Colors */
   --status-success: #34D399;
   --status-success-bg: rgba(52, 211, 153, 0.16);
   --status-warning: #FBBF24;
   --status-warning-bg: rgba(251, 191, 36, 0.16);
   --status-danger: #FB7185;
   --status-danger-bg: rgba(251, 113, 133, 0.16);
-  --status-info: #38BDF8;
-  --status-info-bg: rgba(56, 189, 248, 0.16);
+  --status-info: #22D3EE;
+  --status-info-bg: rgba(34, 211, 238, 0.16);
 
-  --backdrop-color: rgba(3, 7, 18, 0.72);
+  --ambient-orb-1: rgba(99, 102, 241, 0.22);
+  --ambient-orb-2: rgba(34, 211, 238, 0.16);
+  --ambient-orb-3: rgba(167, 139, 250, 0.18);
+
+  --backdrop-color: rgba(4, 8, 20, 0.76);
 }
 
 :root[data-theme="dark"][data-accent="indigo"] {
   --accent-primary: #6366F1;
   --accent-primary-hover: #818CF8;
-  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-soft: rgba(99, 102, 241, 0.2);
   --accent-text: #A5B4FC;
 }
 :root[data-theme="dark"][data-accent="blue"] {
-  --accent-primary: #38BDF8;
-  --accent-primary-hover: #7DD3FC;
-  --accent-soft: rgba(56, 189, 248, 0.16);
-  --accent-text: #38BDF8;
+  --accent-primary: #22D3EE;
+  --accent-primary-hover: #67E8F9;
+  --accent-soft: rgba(34, 211, 238, 0.18);
+  --accent-text: #22D3EE;
 }
 :root[data-theme="dark"][data-accent="emerald"] {
   --accent-primary: #34D399;
   --accent-primary-hover: #6EE7B7;
-  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-soft: rgba(52, 211, 153, 0.18);
   --accent-text: #34D399;
 }
-:root[data-theme="dark"][data-accent="violet"] {
+:root[data-accent="violet"][data-theme="dark"] {
   --accent-primary: #A78BFA;
   --accent-primary-hover: #C4B5FD;
-  --accent-soft: rgba(167, 139, 250, 0.18);
+  --accent-soft: rgba(167, 139, 250, 0.2);
   --accent-text: #A78BFA;
 }
 :root[data-theme="dark"][data-accent="rose"] {
   --accent-primary: #FB7185;
   --accent-primary-hover: #FDA4AF;
-  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-soft: rgba(251, 113, 133, 0.18);
   --accent-text: #FB7185;
 }
 :root[data-theme="dark"][data-accent="amber"] {
   --accent-primary: #FBBF24;
   --accent-primary-hover: #FCD34D;
-  --accent-soft: rgba(251, 191, 36, 0.16);
+  --accent-soft: rgba(251, 191, 36, 0.18);
   --accent-text: #FBBF24;
 }

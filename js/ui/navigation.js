@@ -122,7 +122,7 @@ export function setActiveNavRoute(route, meta = {}) {
   document.querySelectorAll('#sidebar-nav .nav-item').forEach((item) => {
     item.classList.toggle('active', item.dataset.route === route);
   });
-  const primaryBottomRoutes = ['overview', 'timetable', 'tasks', 'time-tracker'];
+  const primaryBottomRoutes = ['overview', 'tasks', 'daily-planner', 'calendar'];
   document.querySelectorAll('#mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((item) => {
     item.classList.toggle('active', item.dataset.route === route);
   });

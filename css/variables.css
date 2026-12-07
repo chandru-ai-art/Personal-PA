@@ -1,5 +1,5 @@
 :root {
-  /* Typography — Aurora Productivity */
+  /* Typography */
   --font-sans: "Inter", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
@@ -20,7 +20,7 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
-  /* Aurora Radii: 10–12px buttons/inputs, 16–20px cards/modals */
+  /* Futuristic SaaS Radii */
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius-md: 12px;
@@ -29,12 +29,13 @@
   --radius-full: 9999px;
 
   /* Layout */
-  --sidebar-width: 260px;
+  --sidebar-width: 264px;
   --sidebar-collapsed-width: 76px;
-  --topbar-height: 62px;
+  --topbar-height: 64px;
   --mobile-nav-height: 64px;
 
   /* Z-index scale */
+  --z-ambient: 0;
   --z-base: 1;
   --z-sticky: 20;
   --z-mobile-nav: 30;
@@ -44,66 +45,69 @@
   --z-modal: 90;
   --z-toast: 110;
 
-  /* Smooth 150–220ms transitions */
+  /* Smooth 150–220ms + 3D spring transitions */
   --transition-fast: 160ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-base: 210ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-3d: 260ms cubic-bezier(0.22, 1, 0.36, 1);
 
-  /* Aurora Palette Tokens */
+  /* Futuristic Palette Tokens */
   --aurora-indigo: #6366F1;
   --aurora-lavender: #A78BFA;
-  --aurora-sky: #38BDF8;
+  --aurora-cyan: #22D3EE;
+  --aurora-sky: #0891B2;
   --aurora-mint: #34D399;
   --aurora-coral: #FB7185;
   --aurora-amber: #FBBF24;
 
-  /* Default Accent (Aurora Indigo #6366F1) */
+  /* Default Primary / Secondary / Accent */
   --accent-primary: #6366F1;
   --accent-primary-hover: #4F46E5;
-  --accent-secondary: #A78BFA;
-  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-secondary: #8B5CF6;
+  --secondary-brand: #0891B2;
+  --accent-soft: rgba(99, 102, 241, 0.13);
   --accent-text: #4F46E5;
-  --accent-contrast: #ffffff;
+  --accent-contrast: #FFFFFF;
 }
 
 /* Accent Color Presets */
 :root[data-accent="indigo"] {
   --accent-primary: #6366F1;
   --accent-primary-hover: #4F46E5;
-  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-soft: rgba(99, 102, 241, 0.14);
   --accent-text: #4F46E5;
 }
 
 :root[data-accent="blue"] {
-  --accent-primary: #0EA5E9;
-  --accent-primary-hover: #0284C7;
-  --accent-soft: rgba(56, 189, 248, 0.16);
-  --accent-text: #0284C7;
+  --accent-primary: #0891B2;
+  --accent-primary-hover: #0E7490;
+  --accent-soft: rgba(8, 145, 178, 0.14);
+  --accent-text: #0891B2;
 }
 
 :root[data-accent="emerald"] {
   --accent-primary: #10B981;
   --accent-primary-hover: #059669;
-  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-soft: rgba(16, 185, 129, 0.15);
   --accent-text: #059669;
 }
 
 :root[data-accent="violet"] {
   --accent-primary: #8B5CF6;
   --accent-primary-hover: #7C3AED;
-  --accent-soft: rgba(167, 139, 250, 0.16);
+  --accent-soft: rgba(139, 92, 246, 0.15);
   --accent-text: #7C3AED;
 }
 
 :root[data-accent="rose"] {
   --accent-primary: #F43F5E;
   --accent-primary-hover: #E11D48;
-  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-soft: rgba(244, 63, 94, 0.14);
   --accent-text: #E11D48;
 }
 
 :root[data-accent="amber"] {
   --accent-primary: #F59E0B;
   --accent-primary-hover: #D97706;
-  --accent-soft: rgba(251, 191, 36, 0.16);
+  --accent-soft: rgba(245, 158, 11, 0.15);
   --accent-text: #B45309;
 }

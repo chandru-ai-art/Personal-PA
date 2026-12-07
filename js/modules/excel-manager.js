@@ -24,6 +24,7 @@ import { createIcon } from '../ui/icons.js';
 import { buildSelect, emptyState } from '../ui/components.js';
 import { confirmDialog } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
+import { openScheduleModal } from './schedules.js';
 
 const state = {
   fileName: '',
@@ -504,8 +505,15 @@ export async function renderExcelManagerModule(container) {
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
       el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Excel Manager' }),
-        el('p', { textContent: 'Import .xlsx / .xls / .csv timetables with column mapping, conflict detection & filtered exports' }),
+        el('h2', { textContent: 'Excel Timetable' }),
+        el('p', { textContent: `Create, import (.xlsx / .xls / .csv), validate & export timetables (${schedules.length} schedule records)` }),
+      ]),
+      el('div', { className: 'module-actions' }, [
+        el('button', {
+          className: 'btn btn-primary btn-sm',
+          type: 'button',
+          onClick: () => openScheduleModal(null, { onSaved: rerender }),
+        }, [createIcon('plus', 14), 'Add Timetable Block']),
       ]),
     ]),
     summaryBanner,

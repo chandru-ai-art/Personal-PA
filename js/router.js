@@ -50,6 +50,9 @@ class Router {
     if (handler && container) {
       try {
         await handler(container, params);
+        container.classList.remove('route-enter');
+        void container.offsetWidth;
+        container.classList.add('route-enter');
       } catch (err) {
         console.error(`Route render error (${route}):`, err);
         container.textContent = `Unable to render ${route}: ${err.message}`;

@@ -29,7 +29,9 @@ import { createIcon } from '../ui/icons.js';
 import { buildSelect, emptyState, formField } from '../ui/components.js';
 import { closeDialog, confirmDialog, openModal } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
+import { router } from '../router.js';
 import { deleteScheduleWithRecurrencePrompt, openScheduleModal } from './schedules.js';
+import { openGoalModal } from './habits.js';
 import { startActivityTimer } from './time-tracker.js';
 
 const ttState = {
@@ -319,6 +321,13 @@ export async function renderTimetableModule(container, params = {}) {
     periodLabel = `${cy} Yearly Timetable`;
   }
 
+  const viewRouteMap = {
+    day: 'daily-planner',
+    week: 'weekly-planner',
+    month: 'monthly-planner',
+    year: 'yearly-goals',
+  };
+
   const viewSeg = el('div', { className: 'segmented' },
     [
       { id: 'day', label: 'Daily' },
@@ -332,7 +341,11 @@ export async function renderTimetableModule(container, params = {}) {
         textContent: v.label,
         onClick: () => {
           ttState.view = v.id;
-          rerender();
+          if (params.lockNavRoute && viewRouteMap[v.id]) {
+            router.navigate(viewRouteMap[v.id]);
+          } else {
+            rerender();
+          }
         },
       })
     )
@@ -763,31 +776,84 @@ export async function renderTimetableModule(container, params = {}) {
       el('div', { className: 'card' }, [
         el('div', { className: 'card-header' }, [
           el('h3', { className: 'card-title' }, [createIcon('target', 16), `${yearStr} Yearly Goals & Milestones (${yearGoals.length})`]),
+          el('button', {
+            className: 'btn btn-primary btn-xs',
+            type: 'button',
+            onClick: () => openGoalModal(null, { onSaved: rerender }),
+          }, [createIcon('plus', 13), 'New Goal']),
         ]),
         el('div', { className: 'card-body' },
           yearGoals.length === 0
-            ? el('p', { style: 'font-size:var(--text-xs);color:var(--text-muted);', textContent: `No goals targeted for ${yearStr} yet. Add goals in Goals & Habits.` })
-            : el('div', { className: 'compact-list' },
-                yearGoals.map((g) =>
-                  el('div', { className: 'compact-row' }, [
-                    el('div', { style: 'min-width:0;' }, [
-                      el('div', { style: 'font-weight:600;font-size:var(--text-sm);', textContent: g.title }),
-                      el('div', { style: 'font-size:11px;color:var(--text-muted);', textContent: `${g.category}${g.targetDate ? ` • Target ${g.targetDate}` : ''}` }),
+            ? emptyState({
+                icon: 'target',
+                title: `No goals targeted for ${yearStr}`,
+                description: 'Create measurable yearly goals to track milestones alongside your Jan–Dec timetable.',
+                actionLabel: 'Add Yearly Goal',
+                onAction: () => openGoalModal(null, { onSaved: rerender }),
+              })
+            : el('div', { className: 'goals-grid' },
+                yearGoals.map((g) => {
+                  const isDone = g.status === 'Completed' || g.progress >= 100;
+                  const step = Math.max(1, Math.round((g.targetValue || 100) >= 100 ? 10 : 1));
+                  return el('div', { className: 'goal-card' }, [
+                    el('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;' }, [
+                      el('div', { style: 'min-width:0;' }, [
+                        el('div', { style: 'font-weight:700;font-size:var(--text-sm);', textContent: g.title }),
+                        el('div', { style: 'font-size:11px;color:var(--text-muted);margin-top:2px;', textContent: `${g.category}${g.targetDate ? ` • Target ${g.targetDate}` : ''}` }),
+                      ]),
+                      el('span', { className: `badge ${isDone ? 'badge-success' : 'badge-accent'}`, textContent: `${g.progress}%` }),
                     ]),
-                    el('span', { className: `badge ${g.status === 'Completed' ? 'badge-success' : 'badge-accent'}`, textContent: `${g.progress}%` }),
-                  ])
-                )
+                    el('div', { className: 'progress-track' }, [
+                      el('div', { className: 'progress-fill', style: `width:${g.progress}%;` }),
+                    ]),
+                    el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px;' }, [
+                      el('span', { style: 'font-size:11px;color:var(--text-muted);', textContent: `${g.currentValue}/${g.targetValue} ${g.unit || '%'}` }),
+                      el('div', { style: 'display:flex;gap:4px;' }, [
+                        !isDone
+                          ? el('button', {
+                              className: 'btn btn-secondary btn-xs',
+                              type: 'button',
+                              textContent: `+${step}`,
+                              onClick: async () => {
+                                const nextVal = Math.min(g.targetValue || 100, (g.currentValue || 0) + step);
+                                const pct = Math.min(100, Math.round((nextVal / (g.targetValue || 100)) * 100));
+                                await storage.update(COLLECTIONS.GOALS, g.id, {
+                                  currentValue: nextVal,
+                                  progress: pct,
+                                  status: pct >= 100 ? 'Completed' : 'In Progress',
+                                });
+                                rerender();
+                              },
+                            })
+                          : null,
+                        el('button', {
+                          className: 'icon-btn',
+                          type: 'button',
+                          title: 'Edit goal',
+                          onClick: () => openGoalModal(g, { onSaved: rerender }),
+                        }, createIcon('edit', 14)),
+                      ]),
+                    ]),
+                  ]);
+                })
               )
         ),
       ]),
     ]);
   }
 
+  const headingMap = {
+    day: 'Daily Planner',
+    week: 'Weekly Planner',
+    month: 'Monthly Planner',
+    year: 'Yearly Goals & Timetable',
+  };
+
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
       el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Timetable' }),
-        el('p', { textContent: 'Interactive Daily, Weekly, Monthly & Yearly schedule planner with drag-and-drop & recurrence' }),
+        el('h2', { textContent: headingMap[ttState.view] || 'Timetable' }),
+        el('p', { textContent: 'Interactive Daily, Weekly, Monthly & Yearly planner with drag-and-drop, recurrence & goals' }),
       ]),
       el('div', { className: 'module-actions' }, [
         ttState.view === 'week'

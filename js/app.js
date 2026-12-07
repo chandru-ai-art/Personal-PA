@@ -151,6 +151,10 @@ async function bootstrap() {
 
   // Lazy-loaded route handlers for optimal initial load performance
   router.register('overview', async (c, p) => (await import('./modules/dashboard.js')).renderDashboardModule(c, p));
+  router.register('daily-planner', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, { ...p, view: 'day', lockNavRoute: true }));
+  router.register('weekly-planner', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, { ...p, view: 'week', lockNavRoute: true }));
+  router.register('monthly-planner', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, { ...p, view: 'month', lockNavRoute: true }));
+  router.register('yearly-goals', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, { ...p, view: 'year', lockNavRoute: true }));
   router.register('timetable', async (c, p) => (await import('./modules/timetable.js')).renderTimetableModule(c, p));
   router.register('my-day', async (c, p) => (await import('./modules/my-day.js')).renderMyDayModule(c, p));
   router.register('calendar', async (c, p) => (await import('./modules/calendar.js')).renderCalendarModule(c, p));

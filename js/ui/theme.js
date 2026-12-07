@@ -42,6 +42,10 @@ class ThemeManager {
     const resolved = this.resolveTheme(this.preference);
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-theme-pref', this.preference);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1020' : '#6366F1');
+    }
     try {
       localStorage.setItem(THEME_KEY, this.preference);
     } catch {

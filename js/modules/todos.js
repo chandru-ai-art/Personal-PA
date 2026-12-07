@@ -379,7 +379,7 @@ export async function renderTodosModule(container) {
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
       el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Tasks' }),
+        el('h2', { textContent: 'My Tasks' }),
         el('p', { textContent: `${completedCount} of ${todos.length} completed (${pct}%)` }),
       ]),
       el('div', { className: 'module-actions' }, [

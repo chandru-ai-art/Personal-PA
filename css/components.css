@@ -29,13 +29,15 @@
 }
 
 .btn-primary {
-  background: var(--accent-primary);
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   color: var(--accent-contrast);
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 4px 14px -2px var(--glass-glow);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-primary-hover);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -4px var(--glass-glow);
 }
 
 .btn-secondary {
@@ -121,23 +123,43 @@
   color: var(--text-muted);
 }
 
-/* Cards */
+/* Floating Glass Cards */
 .card {
-  background: var(--bg-surface);
+  background: var(--bg-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--glass-highlight);
+  transition: border-color var(--transition-3d), box-shadow var(--transition-3d), transform var(--transition-3d);
+}
+
+.card:hover {
+  border-color: var(--border-default);
+}
+
+.glass-3d-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform var(--transition-3d), box-shadow var(--transition-3d), border-color var(--transition-3d);
+}
+
+.glass-3d-card:hover {
+  transform: translateY(-4px) rotateX(1.5deg) rotateY(-1deg);
+  box-shadow: var(--shadow-md);
+  border-color: var(--accent-primary);
 }
 
 .modal-dialog {
   width: 100%;
   max-width: 560px;
   max-height: 90vh;
-  background: var(--bg-elevated);
+  background: var(--bg-glass-strong);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 var(--glass-highlight);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -712,7 +734,7 @@ input[type="checkbox"].ppa-checkbox {
 /* Progress Bar */
 .progress-track {
   width: 100%;
-  height: 7px;
+  height: 8px;
   border-radius: var(--radius-full);
   background: var(--bg-active);
   overflow: hidden;
@@ -721,8 +743,8 @@ input[type="checkbox"].ppa-checkbox {
 .progress-fill {
   height: 100%;
   border-radius: var(--radius-full);
-  background: var(--accent-primary);
-  transition: width 260ms ease;
+  background: linear-gradient(90deg, var(--accent-primary), var(--secondary-brand));
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Skeleton Loader */
