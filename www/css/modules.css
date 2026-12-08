@@ -636,12 +636,12 @@
   display: none;
 }
 
-@media (max-width: 899px) {
-  .notes-layout.has-selection .notes-sidebar {
+@media (max-width: 767px) {
+  .notes-layout.has-selection .notes-sidebar-list {
     display: none;
   }
 
-  .notes-layout:not(.has-selection) .notes-editor-pane {
+  .notes-layout:not(.has-selection) .note-editor-card {
     display: none;
   }
 

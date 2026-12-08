@@ -15,6 +15,7 @@ import { openTodoModal } from './todos.js';
 const calState = {
   view: null, // initialized from preferences
   cursorDate: todayDateStr(),
+  selectedDate: todayDateStr(),
 };
 
 function getItemsForDate(dateStr, scheduleOccs, events, todos, schedulesRaw) {
@@ -112,12 +113,20 @@ export async function renderCalendarModule(container) {
     const cells = getMonthGridDates(cy, cm - 1, prefs.weekStart);
     const monthOccs = expandScheduleOccurrences(schedules, cells[0].dateStr, cells[cells.length - 1].dateStr);
 
-    bodyEl = el('div', { className: 'calendar-month-grid' }, [
+    const selectedDate = calState.selectedDate || today;
+    const selectedItems = getItemsForDate(selectedDate, monthOccs, events, todos, schedules);
+
+    const monthGridEl = el('div', { className: 'calendar-month-grid' }, [
       ...headers.map((h) => el('div', { className: 'calendar-weekday-head', textContent: h })),
       ...cells.map((c) => {
         const items = getItemsForDate(c.dateStr, monthOccs, events, todos, schedules);
         return el('div', {
-          className: `calendar-cell ${c.isCurrentMonth ? '' : 'other-month'} ${c.dateStr === today ? 'is-today' : ''}`,
+          className: `calendar-cell ${c.isCurrentMonth ? '' : 'other-month'} ${c.dateStr === today ? 'is-today' : ''} ${c.dateStr === selectedDate ? 'is-selected' : ''}`,
+          onClick: (e) => {
+            if (e.target.closest('button')) return;
+            calState.selectedDate = c.dateStr;
+            rerender();
+          },
         }, [
           el('div', { style: 'display:flex;justify-content:space-between;align-items:center;' }, [
             el('span', { className: 'calendar-day-num', textContent: String(c.dayNumber) }),
@@ -129,6 +138,11 @@ export async function renderCalendarModule(container) {
               onClick: () => openScheduleModal(null, { defaultDate: c.dateStr, onSaved: rerender }),
             }, createIcon('plus', 12)),
           ]),
+          items.length > 0
+            ? el('div', { className: 'calendar-dot-row', 'aria-hidden': 'true' },
+                items.slice(0, 3).map((item) => el('span', { className: `calendar-dot type-${item.kind}` }))
+              )
+            : null,
           ...items.slice(0, 3).map((item) =>
             el('button', {
               type: 'button',
@@ -144,6 +158,31 @@ export async function renderCalendarModule(container) {
         ]);
       }),
     ]);
+
+    const mobileAgendaEl = el('div', { className: 'calendar-mobile-agenda' }, [
+      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;' }, [
+        el('strong', { style: 'font-size:15px;color:var(--text-primary);', textContent: formatDateDisplay(selectedDate, 'YYYY-MM-DD') }),
+        el('div', { style: 'display:flex;gap:6px;' }, [
+          el('button', { className: 'btn btn-secondary btn-xs', type: 'button', textContent: '+ Block', onClick: () => openScheduleModal(null, { defaultDate: selectedDate, onSaved: rerender }) }),
+          el('button', { className: 'btn btn-secondary btn-xs', type: 'button', textContent: '+ Task', onClick: () => openTodoModal(null, { defaultDate: selectedDate, onSaved: rerender }) }),
+        ]),
+      ]),
+      selectedItems.length === 0
+        ? el('p', { style: 'font-size:13px;color:var(--text-muted);padding:6px 0;', textContent: 'No items scheduled on this day.' })
+        : el('div', { className: 'compact-list' },
+            selectedItems.map((item) =>
+              el('div', { className: 'compact-row', style: 'cursor:pointer;', onClick: () => openItemEditor(item) }, [
+                el('div', { className: 'compact-row-main' }, [
+                  el('span', { className: `badge ${item.kind === 'schedule' ? 'badge-accent' : item.kind === 'event' ? 'badge-info' : 'badge-warning'}`, textContent: item.kind }),
+                  el('span', { className: 'compact-row-title', textContent: item.title }),
+                ]),
+                el('span', { style: 'font-size:12px;color:var(--text-muted);', textContent: item.time ? formatTimeDisplay(item.time, prefs.timeFormat) : 'All day' }),
+              ])
+            )
+          ),
+    ]);
+
+    bodyEl = el('div', {}, [monthGridEl, mobileAgendaEl]);
   } else if (calState.view === 'week') {
     const wk = getWeekDates(calState.cursorDate, prefs.weekStart);
     const weekOccs = expandScheduleOccurrences(schedules, wk[0], wk[6]);

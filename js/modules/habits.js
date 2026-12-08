@@ -515,7 +515,6 @@ export async function renderHabitsModule(container, params = {}) {
         }, [createIcon('target', 14), 'New Goal']),
       ]),
     ]),
-    goalsSection,
-    habitsSection
+    ...[goalsSection, habitsSection].filter(Boolean)
   );
 }

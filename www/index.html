@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="./css/calendar.css" />
   <link rel="stylesheet" href="./css/modules.css" />
   <link rel="stylesheet" href="./css/responsive.css" />
+  <link rel="stylesheet" href="./css/mobile.css" />
 
   <!-- Apply saved theme & accent before first paint to prevent FOUC -->
   <script>
@@ -192,6 +193,11 @@
         </div>
 
         <div class="topbar-right">
+          <!-- Mobile Search Button -->
+          <button id="mobile-search-btn" class="icon-btn mobile-only-control" type="button" aria-label="Search everything">
+            <span data-icon="search"></span>
+          </button>
+
           <!-- Sync Status Indicator -->
           <button id="sync-status-btn" class="sync-pill" type="button" data-sync-state="disconnected" title="Cloud Sync Status">
             <span class="sync-dot" aria-hidden="true"></span>

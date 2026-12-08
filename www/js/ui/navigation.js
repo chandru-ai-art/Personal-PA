@@ -94,6 +94,63 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
 
     const body = document.createElement('div');
     body.className = 'modal-body';
+
+    const utilities = document.createElement('div');
+    utilities.className = 'mobile-more-utilities';
+
+    const userName = document.getElementById('sidebar-user-name')?.textContent || 'Local Workspace';
+    const userEmail = document.getElementById('sidebar-user-email')?.textContent || 'Tap to connect Google Sync';
+    const acctBtn = document.createElement('button');
+    acctBtn.type = 'button';
+    acctBtn.className = 'mobile-more-account-btn';
+    const acctLeft = document.createElement('div');
+    acctLeft.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
+    acctLeft.appendChild(createIcon('user', 18));
+    const acctText = document.createElement('div');
+    acctText.style.cssText = 'min-width:0;';
+    const acctTitle = document.createElement('div');
+    acctTitle.style.cssText = 'font-size:13px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    acctTitle.textContent = userName;
+    const acctSub = document.createElement('div');
+    acctSub.style.cssText = 'font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    acctSub.textContent = userEmail;
+    acctText.append(acctTitle, acctSub);
+    acctLeft.appendChild(acctText);
+    acctBtn.append(acctLeft, createIcon('chevronRight', 16));
+    acctBtn.addEventListener('click', () => {
+      closeMobileMore();
+      if (onAccountClick) onAccountClick();
+    });
+
+    const themeRow = document.createElement('div');
+    themeRow.className = 'mobile-more-theme-row';
+    const themeLabel = document.createElement('span');
+    themeLabel.style.cssText = 'font-size:13px;font-weight:600;color:var(--text-primary);';
+    themeLabel.textContent = 'Appearance';
+    const themePills = document.createElement('div');
+    themePills.className = 'mobile-more-theme-pills';
+    const themeOpts = [
+      { id: 'light', label: 'Light' },
+      { id: 'dark', label: 'Dark' },
+      { id: 'system', label: 'Auto' },
+    ];
+    themeOpts.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mobile-more-theme-btn${themeManager.preference === opt.id ? ' active' : ''}`;
+      btn.textContent = opt.label;
+      btn.addEventListener('click', () => {
+        themeManager.applyTheme(opt.id);
+        if (onThemeChange) onThemeChange(opt.id);
+        themePills.querySelectorAll('.mobile-more-theme-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+      themePills.appendChild(btn);
+    });
+    themeRow.append(themeLabel, themePills);
+
+    utilities.append(acctBtn, themeRow);
+
     const grid = document.createElement('div');
     grid.className = 'mobile-more-grid';
 
@@ -110,7 +167,7 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
       grid.appendChild(link);
     });
 
-    body.appendChild(grid);
+    body.append(utilities, grid);
     dialog.append(handle, header, body);
     moreRoot.replaceChildren(dialog);
     moreRoot.hidden = false;
@@ -216,6 +273,10 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
   });
 
   document.getElementById('global-search-trigger')?.addEventListener('click', () => {
+    if (onOpenSearch) onOpenSearch();
+  });
+
+  document.getElementById('mobile-search-btn')?.addEventListener('click', () => {
     if (onOpenSearch) onOpenSearch();
   });
 

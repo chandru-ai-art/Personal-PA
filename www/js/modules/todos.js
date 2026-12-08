@@ -405,7 +405,7 @@ export async function renderTodosModule(container) {
       prioSelect,
       sortSelect,
     ]),
-    bulkBar,
+    ...(bulkBar ? [bulkBar] : []),
     listEl
   );
 }

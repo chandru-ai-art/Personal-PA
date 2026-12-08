@@ -12,6 +12,7 @@ import { showToast } from '../ui/toast.js';
 
 const state = {
   selectedId: null,
+  mobileOpen: false,
   search: '',
   category: 'all',
   sort: 'updated', // updated | created
@@ -96,6 +97,7 @@ export async function renderNotesModule(container) {
       pinned: false,
     });
     state.selectedId = created.id;
+    state.mobileOpen = true;
     rerender();
   };
 
@@ -151,6 +153,7 @@ export async function renderNotesModule(container) {
           className: `note-list-item ${n.id === state.selectedId ? 'active' : ''}`,
           onClick: () => {
             state.selectedId = n.id;
+            state.mobileOpen = true;
             rerender();
           },
         }, [
@@ -230,8 +233,16 @@ export async function renderNotesModule(container) {
     });
 
     editorCard = el('div', { className: 'note-editor-card' }, [
-      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-subtle);padding-bottom:12px;' }, [
+      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border-subtle);padding-bottom:12px;' }, [
         el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
+          el('button', {
+            className: 'btn btn-secondary btn-xs notes-mobile-back',
+            type: 'button',
+            onClick: () => {
+              state.mobileOpen = false;
+              rerender();
+            },
+          }, [createIcon('chevronLeft', 15), 'All Notes']),
           catSelect,
           tagsInput,
         ]),
@@ -293,6 +304,6 @@ export async function renderNotesModule(container) {
       catFilter,
       sortSelect,
     ]),
-    el('div', { className: 'notes-layout' }, [sidebarList, editorCard])
+    el('div', { className: `notes-layout ${state.mobileOpen && activeNote ? 'has-selection' : ''}` }, [sidebarList, editorCard])
   );
 }

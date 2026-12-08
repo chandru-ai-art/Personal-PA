@@ -257,14 +257,15 @@ export async function renderAnalyticsModule(container) {
   ];
 
   container.replaceChildren(
-    el('div', { className: 'module-header' }, [
-      el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Productivity Analytics' }),
-        el('p', { textContent: `Real workspace metrics from ${startStr} to ${endStr}` }),
+    ...[
+      el('div', { className: 'module-header' }, [
+        el('div', { className: 'module-title-block' }, [
+          el('h2', { textContent: 'Productivity Analytics' }),
+          el('p', { textContent: `Real workspace metrics from ${startStr} to ${endStr}` }),
+        ]),
+        el('div', { className: 'module-actions' }, [rangeTabs]),
       ]),
-      el('div', { className: 'module-actions' }, [rangeTabs]),
-    ]),
-    customRow,
+      customRow,
     el('section', { className: 'kpi-grid' },
       metrics.map((m) =>
         el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
@@ -312,6 +313,7 @@ export async function renderAnalyticsModule(container) {
         el('div', { className: 'card-header' }, [el('h3', { className: 'card-title' }, [createIcon('folderKanban', 16), 'Project Progress'])]),
         el('div', { className: 'card-body' }, projectProgressEl),
       ]),
-    ])
+    ]),
+    ].filter(Boolean)
   );
 }
