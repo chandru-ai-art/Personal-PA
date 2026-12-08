@@ -134,13 +134,20 @@ export async function renderEventsModule(container) {
   );
 
   const searchInput = el('input', {
+    id: 'events-search-input',
     className: 'form-control',
     type: 'search',
     placeholder: 'Search events...',
     value: state.search,
-    onInput: (e) => {
+    onInput: async (e) => {
+      const pos = e.target.selectionStart;
       state.search = e.target.value;
-      rerender();
+      await rerender();
+      const next = document.getElementById('events-search-input');
+      if (next) {
+        next.focus();
+        if (typeof pos === 'number') next.setSelectionRange(pos, pos);
+      }
     },
   });
 

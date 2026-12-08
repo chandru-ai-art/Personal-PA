@@ -89,8 +89,17 @@ export function clamp(num, min, max) {
   return Math.min(Math.max(num, min), max);
 }
 
+import { isNativePlatform, shareOrSaveFile } from '../platform/native-bridge.js';
+
 export function downloadJsonFile(filename, data) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const json = JSON.stringify(data, null, 2);
+  if (isNativePlatform()) {
+    shareOrSaveFile({ filename, textData: json, mimeType: 'application/json' }).catch((err) => {
+      console.error('Native export failed:', err);
+    });
+    return;
+  }
+  const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

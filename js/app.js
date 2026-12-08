@@ -17,6 +17,7 @@ import { clearSystemBanner, renderSystemBanner } from './ui/components.js';
 import { initNavigationChrome, updateSidebarBadges } from './ui/navigation.js';
 import { showToast } from './ui/toast.js';
 import { router } from './router.js';
+import { isNativePlatform, initNativeShell } from './platform/native-bridge.js';
 import { initGlobalSearchShortcut, openGlobalSearch } from './modules/search.js';
 import { notificationService } from './modules/notifications.js';
 
@@ -107,6 +108,7 @@ async function handleQuickAdd(kind) {
 }
 
 function registerPwaSupport() {
+  if (isNativePlatform()) return;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     window.__ppaInstallPrompt = e;
@@ -123,6 +125,27 @@ async function bootstrap() {
   hydrateIcons(document);
   themeManager.init();
   registerPwaSupport();
+  initNativeShell({
+    onBackButton: () => {
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot && !modalRoot.hidden) {
+        modalRoot.click();
+        return true;
+      }
+      const moreRoot = document.getElementById('mobile-more-root');
+      if (moreRoot && !moreRoot.hidden) {
+        moreRoot.replaceChildren();
+        moreRoot.hidden = true;
+        return true;
+      }
+      const shell = document.getElementById('app-shell');
+      if (shell && shell.classList.contains('mobile-sidebar-open')) {
+        shell.classList.remove('mobile-sidebar-open');
+        return true;
+      }
+      return false;
+    },
+  });
 
   await runMigrations();
   const prefs = await storage.getPreferences();

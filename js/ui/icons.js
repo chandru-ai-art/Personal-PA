@@ -56,24 +56,20 @@ const ICON_PATHS = {
   move: ['<polyline points="5 9 2 12 5 15"/>', '<polyline points="9 5 12 2 15 5"/>', '<polyline points="15 19 12 22 9 19"/>', '<polyline points="19 9 22 12 19 15"/>', '<line x1="2" x2="22" y1="12" y2="12"/>', '<line x1="12" x2="12" y1="2" y2="22"/>'],
 };
 
+const ICON_CACHE = new Map();
+
 export function createIcon(name, size = 16) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
+  let templateSvg = ICON_CACHE.get(name);
+  if (!templateSvg) {
+    const shapes = ICON_PATHS[name] || ICON_PATHS.check;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = `<svg xmlns="${SVG_NS}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes.join('')}</svg>`;
+    templateSvg = tpl.content.firstElementChild;
+    ICON_CACHE.set(name, templateSvg);
+  }
+  const svg = templateSvg.cloneNode(true);
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-hidden', 'true');
-
-  const shapes = ICON_PATHS[name] || ICON_PATHS.check;
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(`<svg xmlns="${SVG_NS}">${shapes.join('')}</svg>`, 'image/svg+xml');
-  for (const child of Array.from(doc.documentElement.childNodes)) {
-    svg.appendChild(document.importNode(child, true));
-  }
   return svg;
 }
 

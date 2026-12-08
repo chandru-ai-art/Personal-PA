@@ -24,9 +24,9 @@ class ThemeManager {
 
   getStoredAccent() {
     try {
-      return localStorage.getItem(ACCENT_KEY) || 'indigo';
+      return localStorage.getItem(ACCENT_KEY) || 'teal';
     } catch {
-      return 'indigo';
+      return 'teal';
     }
   }
 
@@ -44,7 +44,7 @@ class ThemeManager {
     document.documentElement.setAttribute('data-theme-pref', this.preference);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1020' : '#6366F1');
+      metaTheme.setAttribute('content', resolved === 'dark' ? '#0C0F14' : '#F6F7F9');
     }
     try {
       localStorage.setItem(THEME_KEY, this.preference);
@@ -56,7 +56,7 @@ class ThemeManager {
   }
 
   applyAccent(accent = this.accent) {
-    this.accent = accent || 'indigo';
+    this.accent = accent || 'teal';
     document.documentElement.setAttribute('data-accent', this.accent);
     try {
       localStorage.setItem(ACCENT_KEY, this.accent);

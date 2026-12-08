@@ -1,0 +1,102 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Obsidian Slate Surfaces (Stepped Lightness) */
+  --bg-canvas: #0C0F14;
+  --bg-sidebar: #0C0F14;
+  --bg-topbar: rgba(12, 15, 20, 0.92);
+  --bg-surface: #141922;
+  --bg-surface-alt: #1B2230;
+  --bg-elevated: #1E2636;
+  --bg-input: #0B0E14;
+  --bg-hover: #212938;
+  --bg-active: #293346;
+  --bg-skeleton: #1E2533;
+
+  /* 4-Tier Text Hierarchy (All >= 5.33:1 on Surface & Alt) */
+  --text-primary: #F1F4F9;
+  --text-secondary: #CBD3DF;
+  --text-tertiary: #9AA5B6;
+  --text-muted: #8B96A8;
+
+  /* Translucent Ring Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-default: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.24);
+
+  /* Ring + Subtle Depth */
+  --shadow-xs: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 10px 26px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.11), 0 18px 44px rgba(0, 0, 0, 0.55);
+
+  /* Semantic Status Colors (>= 6.55:1) */
+  --status-success: #34D399;
+  --status-success-bg: rgba(52, 211, 153, 0.14);
+  --status-warning: #FBBF24;
+  --status-warning-bg: rgba(251, 191, 36, 0.14);
+  --status-danger: #FB7185;
+  --status-danger-bg: rgba(251, 113, 133, 0.14);
+  --status-info: #38BDF8;
+  --status-info-bg: rgba(56, 189, 248, 0.14);
+
+  --secondary-brand: #38BDF8;
+  --backdrop-color: rgba(4, 6, 10, 0.72);
+}
+
+/* Dark Mode Accent Presets (Contrast-Verified Button & Link Pairs) */
+:root[data-theme="dark"][data-accent="teal"] {
+  --accent-primary: #14B8A6;
+  --accent-primary-hover: #2DD4BF;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --accent-text: #2DD4BF;
+  --accent-contrast: #042F2E;
+}
+
+:root[data-theme="dark"][data-accent="blue"] {
+  --accent-primary: #3B82F6;
+  --accent-primary-hover: #60A5FA;
+  --accent-soft: rgba(59, 130, 246, 0.18);
+  --accent-text: #60A5FA;
+  --accent-contrast: #06122B;
+}
+
+:root[data-theme="dark"][data-accent="indigo"] {
+  --accent-primary: #4F46E5;
+  --accent-primary-hover: #6366F1;
+  --accent-soft: rgba(99, 102, 241, 0.18);
+  --accent-text: #A5B4FC;
+  --accent-contrast: #FFFFFF;
+}
+
+:root[data-theme="dark"][data-accent="emerald"] {
+  --accent-primary: #10B981;
+  --accent-primary-hover: #34D399;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-text: #34D399;
+  --accent-contrast: #022C22;
+}
+
+:root[data-theme="dark"][data-accent="violet"] {
+  --accent-primary: #7C3AED;
+  --accent-primary-hover: #8B5CF6;
+  --accent-soft: rgba(139, 92, 246, 0.18);
+  --accent-text: #C4B5FD;
+  --accent-contrast: #FFFFFF;
+}
+
+:root[data-theme="dark"][data-accent="rose"] {
+  --accent-primary: #E11D48;
+  --accent-primary-hover: #F43F5E;
+  --accent-soft: rgba(244, 63, 94, 0.18);
+  --accent-text: #FDA4AF;
+  --accent-contrast: #FFFFFF;
+}
+
+:root[data-theme="dark"][data-accent="amber"] {
+  --accent-primary: #F59E0B;
+  --accent-primary-hover: #FBBF24;
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-text: #FBBF24;
+  --accent-contrast: #1C1003;
+}

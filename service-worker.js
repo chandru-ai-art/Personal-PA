@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v4';
+const CACHE_NAME = 'personal-pa-shell-v5';
 
 const RELATIVE_ASSETS = [
   './',
@@ -13,6 +13,12 @@ const RELATIVE_ASSETS = [
   './assets/icons/logo.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/fonts/fira-sans-400.woff2',
+  './assets/fonts/fira-sans-500.woff2',
+  './assets/fonts/fira-sans-600.woff2',
+  './assets/fonts/fira-sans-700.woff2',
+  './assets/fonts/fira-code-400.woff2',
+  './assets/fonts/fira-code-600.woff2',
   './css/reset.css',
   './css/variables.css',
   './css/light-theme.css',
@@ -26,6 +32,7 @@ const RELATIVE_ASSETS = [
   './js/app.js',
   './js/config.js',
   './js/router.js',
+  './js/platform/native-bridge.js',
   './js/vendor/xlsx.full.min.js',
   './js/auth/google-auth.js',
   './js/cloud/backup-manager.js',

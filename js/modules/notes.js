@@ -100,13 +100,20 @@ export async function renderNotesModule(container) {
   };
 
   const searchInput = el('input', {
+    id: 'notes-search-input',
     className: 'form-control',
     type: 'search',
     placeholder: 'Search notes or tags...',
     value: state.search,
-    onInput: (e) => {
+    onInput: async (e) => {
+      const pos = e.target.selectionStart;
       state.search = e.target.value;
-      rerender();
+      await rerender();
+      const next = document.getElementById('notes-search-input');
+      if (next) {
+        next.focus();
+        if (typeof pos === 'number') next.setSelectionRange(pos, pos);
+      }
     },
   });
 
