@@ -1,17 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-accent="indigo">
+<html lang="en" data-theme="light" data-accent="teal">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Personal PA — Futuristic 3D Productivity Command Center synchronized with Google Sheets & Google Drive." />
-  <meta name="theme-color" content="#6366F1" />
-  <title>Personal PA — Futuristic Productivity Command Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="description" content="Personal PA — Personal Productivity Command Center synchronized with Google Sheets & Google Drive." />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F7F9" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0F14" />
+  <title>Personal PA — Productivity Command Center</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icons/logo.svg" />
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
-
-  <!-- Non-blocking typography enhancement (instant system fallback offline) -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap" media="print" onload="this.media='all'" />
 
   <!-- Stylesheets -->
   <link rel="stylesheet" href="./css/reset.css" />
@@ -36,17 +34,14 @@
         }
         document.documentElement.setAttribute('data-theme', resolved);
         document.documentElement.setAttribute('data-theme-pref', savedTheme);
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B1020' : '#6366F1');
-        var savedAccent = localStorage.getItem('ppa_accent') || 'indigo';
+        var savedAccent = localStorage.getItem('ppa_accent') || 'teal';
         document.documentElement.setAttribute('data-accent', savedAccent);
       } catch (e) {}
     })();
   </script>
 </head>
 <body>
-  <!-- Futuristic Ambient Background Gradient Layer -->
-  <div class="ambient-backdrop" aria-hidden="true"></div>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <div id="app-shell" class="app-shell">
     <!-- Mobile Sidebar Backdrop -->
@@ -205,7 +200,7 @@
           </button>
 
           <!-- Quick Add Dropdown -->
-          <div class="dropdown-wrap" id="quick-add-wrap">
+          <div class="dropdown-wrap desktop-only-control" id="quick-add-wrap">
             <button id="quick-add-btn" class="btn btn-primary btn-sm" type="button" aria-haspopup="true" aria-expanded="false">
               <span data-icon="plus"></span>
               <span class="hide-sm">Quick Add</span>
@@ -236,7 +231,7 @@
           </div>
 
           <!-- Theme Selector -->
-          <div class="dropdown-wrap" id="theme-menu-wrap">
+          <div class="dropdown-wrap desktop-only-control" id="theme-menu-wrap">
             <button id="theme-toggle-btn" class="icon-btn" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false">
               <span id="theme-toggle-icon" data-icon="sun"></span>
             </button>
@@ -272,7 +267,7 @@
           </div>
 
           <!-- Google Account Button / Chip -->
-          <button id="topbar-account-btn" class="account-chip" type="button" title="Google Account & Sync">
+          <button id="topbar-account-btn" class="account-chip desktop-only-control" type="button" title="Google Account & Sync">
             <span class="account-chip-avatar" id="topbar-account-avatar">
               <span data-icon="user"></span>
             </span>
@@ -297,6 +292,11 @@
         </div>
       </main>
     </div>
+
+    <!-- Mobile Floating Action Button -->
+    <button id="mobile-fab" class="mobile-fab" type="button" aria-label="Quick add">
+      <span data-icon="plus" data-icon-size="22"></span>
+    </button>
 
     <!-- Mobile Bottom Navigation -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
@@ -328,6 +328,9 @@
 
   <!-- Global Search Command Palette Root -->
   <div id="search-modal-root" class="modal-root" hidden></div>
+
+  <!-- Mobile More Launcher Root -->
+  <div id="mobile-more-root" class="modal-root" hidden></div>
 
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>

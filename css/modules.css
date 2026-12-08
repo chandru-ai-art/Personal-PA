@@ -603,3 +603,49 @@
   border-color: var(--accent-primary);
   color: var(--accent-contrast);
 }
+
+/* Mobile Validation Cards (Excel Manager) */
+.validation-cards {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .validation-table-wrap {
+    display: none;
+  }
+
+  .validation-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .validation-card {
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+/* Mobile Notes Master-Detail */
+.notes-mobile-back {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .notes-layout.has-selection .notes-sidebar {
+    display: none;
+  }
+
+  .notes-layout:not(.has-selection) .notes-editor-pane {
+    display: none;
+  }
+
+  .notes-mobile-back {
+    display: inline-flex;
+  }
+}

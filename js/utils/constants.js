@@ -259,6 +259,7 @@ export const REMINDER_OPTIONS = [
 ];
 
 export const ACCENT_COLORS = [
+  { id: 'teal', label: 'Focus Teal', hex: '#0F766E' },
   { id: 'indigo', label: 'Aurora Indigo', hex: '#6366F1' },
   { id: 'violet', label: 'Soft Lavender', hex: '#A78BFA' },
   { id: 'blue', label: 'Sky Blue', hex: '#38BDF8' },
@@ -272,7 +273,7 @@ export const DEFAULT_PREFERENCES = {
   title: 'Workspace Preferences',
   description: 'User preferences and appearance configuration',
   theme: 'system',
-  accentColor: 'indigo',
+  accentColor: 'teal',
   sidebarCollapsed: false,
   dateFormat: 'YYYY-MM-DD',
   timeFormat: '12h',

@@ -40,7 +40,11 @@ class Router {
   }
 
   async render() {
+    const prevRoute = this.currentRoute;
     const { route, params } = this.parseHash();
+    if (prevRoute && prevRoute !== route) {
+      window.dispatchEvent(new CustomEvent('route:leaving', { detail: { route: prevRoute, nextRoute: route } }));
+    }
     this.currentRoute = route;
     this.currentParams = params;
     setActiveNavRoute(route, ROUTES[route] || ROUTES.overview);
@@ -51,8 +55,9 @@ class Router {
       try {
         await handler(container, params);
         container.classList.remove('route-enter');
-        void container.offsetWidth;
-        container.classList.add('route-enter');
+        requestAnimationFrame(() => {
+          container.classList.add('route-enter');
+        });
       } catch (err) {
         console.error(`Route render error (${route}):`, err);
         container.textContent = `Unable to render ${route}: ${err.message}`;

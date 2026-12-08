@@ -1,0 +1,45 @@
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Architectural Daylight Surfaces */
+  --bg-canvas: #F6F7F9;
+  --bg-sidebar: #F6F7F9;
+  --bg-topbar: rgba(246, 247, 249, 0.92);
+  --bg-surface: #FFFFFF;
+  --bg-surface-alt: #EEF1F5;
+  --bg-elevated: #FFFFFF;
+  --bg-input: #EFF1F5;
+  --bg-hover: #EAECEF;
+  --bg-active: #E1E5EC;
+  --bg-skeleton: #E2E6ED;
+
+  /* 4-Tier Text Hierarchy (All >= 5.19:1 on Surface & Alt) */
+  --text-primary: #11161F;
+  --text-secondary: #384152;
+  --text-tertiary: #4D5768;
+  --text-muted: #5B6577;
+
+  /* Hairline Borders */
+  --border-subtle: rgba(17, 22, 31, 0.08);
+  --border-default: rgba(17, 22, 31, 0.14);
+  --border-strong: rgba(17, 22, 31, 0.24);
+
+  /* Crisp Layered Shadows */
+  --shadow-xs: 0 1px 2px rgba(17, 22, 31, 0.04);
+  --shadow-sm: 0 1px 2px rgba(17, 22, 31, 0.04), 0 4px 12px -2px rgba(17, 22, 31, 0.05);
+  --shadow-md: 0 4px 12px -2px rgba(17, 22, 31, 0.08), 0 12px 28px -6px rgba(17, 22, 31, 0.08);
+  --shadow-lg: 0 16px 40px -8px rgba(17, 22, 31, 0.16), 0 4px 12px rgba(17, 22, 31, 0.06);
+
+  /* Semantic Status Colors (>= 5.02:1) */
+  --status-success: #047857;
+  --status-success-bg: rgba(4, 120, 87, 0.11);
+  --status-warning: #B45309;
+  --status-warning-bg: rgba(180, 83, 9, 0.12);
+  --status-danger: #BE123C;
+  --status-danger-bg: rgba(190, 18, 60, 0.11);
+  --status-info: #0369A1;
+  --status-info-bg: rgba(3, 105, 161, 0.11);
+
+  --secondary-brand: #0369A1;
+  --backdrop-color: rgba(17, 22, 31, 0.44);
+}

@@ -1,0 +1,17 @@
+{
+  "appId": "com.personalpa.app",
+  "appName": "Personal PA",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "body",
+      "style": "DARK"
+    },
+    "StatusBar": {
+      "overlaysWebView": false
+    }
+  }
+}

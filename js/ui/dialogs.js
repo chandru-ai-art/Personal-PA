@@ -5,6 +5,15 @@ import { el } from '../utils/helpers.js';
 import { createIcon } from './icons.js';
 
 let activeCleanup = null;
+let lastFocusedElement = null;
+
+function getFocusableElements(container) {
+  return Array.from(
+    container.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((node) => node.offsetParent !== null || node === document.activeElement);
+}
 
 export function closeDialog() {
   const root = document.getElementById('modal-root');
@@ -15,12 +24,23 @@ export function closeDialog() {
   }
   root.replaceChildren();
   root.hidden = true;
+  document.body.style.overflow = '';
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.inert = false;
+  if (lastFocusedElement && typeof lastFocusedElement.focus === 'function' && document.contains(lastFocusedElement)) {
+    lastFocusedElement.focus();
+  }
+  lastFocusedElement = null;
 }
 
 export function openModal({ title, content, footerButtons = [], size = 'md', dismissible = true, onClose = null }) {
+  const prevFocus = document.activeElement;
   closeDialog();
+  lastFocusedElement = prevFocus;
   const root = document.getElementById('modal-root');
   if (!root) return;
+
+  const dragHandle = dismissible ? el('div', { className: 'sheet-drag-handle', 'aria-hidden': 'true' }) : null;
 
   const closeBtn = dismissible
     ? el('button', {
@@ -39,7 +59,9 @@ export function openModal({ title, content, footerButtons = [], size = 'md', dis
     role: 'dialog',
     'aria-modal': 'true',
     'aria-label': title || 'Dialog',
+    tabIndex: -1,
   }, [
+    dragHandle,
     el('div', { className: 'modal-header' }, [
       el('h2', { className: 'modal-title', textContent: title || '' }),
       closeBtn,
@@ -54,6 +76,24 @@ export function openModal({ title, content, footerButtons = [], size = 'md', dis
     if (dismissible && e.key === 'Escape') {
       closeDialog();
       if (onClose) onClose();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = getFocusableElements(dialog);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   };
 
@@ -64,18 +104,62 @@ export function openModal({ title, content, footerButtons = [], size = 'md', dis
     }
   };
 
+  let touchStartY = 0;
+  let touchDeltaY = 0;
+  const handleTouchStart = (e) => {
+    if (!dismissible || window.innerWidth >= 768) return;
+    if (e.touches.length !== 1) return;
+    touchStartY = e.touches[0].clientY;
+    touchDeltaY = 0;
+  };
+  const handleTouchMove = (e) => {
+    if (!touchStartY || window.innerWidth >= 768) return;
+    const dy = e.touches[0].clientY - touchStartY;
+    if (dy > 0) {
+      touchDeltaY = dy;
+      dialog.style.transform = `translateY(${Math.min(dy, 180)}px)`;
+    }
+  };
+  const handleTouchEnd = () => {
+    if (!touchStartY) return;
+    touchStartY = 0;
+    if (touchDeltaY > 90) {
+      dialog.style.transform = '';
+      closeDialog();
+      if (onClose) onClose();
+    } else {
+      dialog.style.transform = '';
+    }
+    touchDeltaY = 0;
+  };
+
   document.addEventListener('keydown', handleKeyDown);
   root.addEventListener('click', handleBackdrop);
+  if (dragHandle) {
+    dragHandle.addEventListener('touchstart', handleTouchStart, { passive: true });
+    dragHandle.addEventListener('touchmove', handleTouchMove, { passive: true });
+    dragHandle.addEventListener('touchend', handleTouchEnd);
+  }
   activeCleanup = () => {
     document.removeEventListener('keydown', handleKeyDown);
     root.removeEventListener('click', handleBackdrop);
+    if (dragHandle) {
+      dragHandle.removeEventListener('touchstart', handleTouchStart);
+      dragHandle.removeEventListener('touchmove', handleTouchMove);
+      dragHandle.removeEventListener('touchend', handleTouchEnd);
+    }
   };
+
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.inert = true;
+  document.body.style.overflow = 'hidden';
 
   root.replaceChildren(dialog);
   root.hidden = false;
 
   const focusable = dialog.querySelector('input, select, textarea, button:not([aria-label="Close dialog"])');
   if (focusable) focusable.focus();
+  else dialog.focus();
 }
 
 export function confirmDialog({

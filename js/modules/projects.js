@@ -207,13 +207,20 @@ export async function renderProjectsModule(container) {
   const rerender = () => renderProjectsModule(container);
 
   const searchInput = el('input', {
+    id: 'projects-search-input',
     className: 'form-control',
     type: 'search',
     placeholder: 'Search projects...',
     value: state.search,
-    onInput: (e) => {
+    onInput: async (e) => {
+      const pos = e.target.selectionStart;
       state.search = e.target.value;
-      rerender();
+      await rerender();
+      const next = document.getElementById('projects-search-input');
+      if (next) {
+        next.focus();
+        if (typeof pos === 'number') next.setSelectionRange(pos, pos);
+      }
     },
   });
 

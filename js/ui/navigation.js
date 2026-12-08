@@ -35,15 +35,121 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
 
   const closeMobileSidebar = () => shell.classList.remove('mobile-sidebar-open');
 
+  const closeMobileMore = () => {
+    const moreRoot = document.getElementById('mobile-more-root');
+    if (!moreRoot) return;
+    moreRoot.replaceChildren();
+    moreRoot.hidden = true;
+  };
+
+  const openMobileMore = () => {
+    const moreRoot = document.getElementById('mobile-more-root');
+    if (!moreRoot) {
+      shell.classList.toggle('mobile-sidebar-open');
+      return;
+    }
+    if (!moreRoot.hidden) {
+      closeMobileMore();
+      return;
+    }
+
+    const items = [
+      { route: 'my-day', label: 'My Day', icon: 'star' },
+      { route: 'schedules', label: 'Schedules', icon: 'clock' },
+      { route: 'weekly-planner', label: 'Weekly', icon: 'table' },
+      { route: 'monthly-planner', label: 'Monthly', icon: 'calendarRange' },
+      { route: 'yearly-goals', label: 'Yearly Goals', icon: 'target' },
+      { route: 'habits', label: 'Habits', icon: 'flame' },
+      { route: 'time-tracker', label: 'Time Tracker', icon: 'timer' },
+      { route: 'events', label: 'Events', icon: 'calendarRange' },
+      { route: 'projects', label: 'Projects', icon: 'folderKanban' },
+      { route: 'notes', label: 'Notes', icon: 'fileText' },
+      { route: 'analytics', label: 'Analytics', icon: 'barChart3' },
+      { route: 'excel', label: 'Excel', icon: 'fileSpreadsheet' },
+      { route: 'settings', label: 'Settings', icon: 'settings' },
+    ];
+
+    const dialog = document.createElement('div');
+    dialog.className = 'modal-dialog';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-label', 'All modules');
+
+    const handle = document.createElement('div');
+    handle.className = 'sheet-drag-handle';
+    handle.setAttribute('aria-hidden', 'true');
+
+    const header = document.createElement('div');
+    header.className = 'modal-header';
+    const title = document.createElement('h2');
+    title.className = 'modal-title';
+    title.textContent = 'All Modules';
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'icon-btn';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close menu');
+    closeBtn.appendChild(createIcon('x', 16));
+    closeBtn.addEventListener('click', closeMobileMore);
+    header.append(title, closeBtn);
+
+    const body = document.createElement('div');
+    body.className = 'modal-body';
+    const grid = document.createElement('div');
+    grid.className = 'mobile-more-grid';
+
+    const currentRoute = window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'overview';
+    items.forEach((item) => {
+      const link = document.createElement('a');
+      link.href = `#/${item.route}`;
+      link.className = `mobile-more-tile${currentRoute === item.route ? ' active' : ''}`;
+      link.appendChild(createIcon(item.icon, 20));
+      const span = document.createElement('span');
+      span.textContent = item.label;
+      link.appendChild(span);
+      link.addEventListener('click', closeMobileMore);
+      grid.appendChild(link);
+    });
+
+    body.appendChild(grid);
+    dialog.append(handle, header, body);
+    moreRoot.replaceChildren(dialog);
+    moreRoot.hidden = false;
+
+    moreRoot.onclick = (e) => {
+      if (e.target === moreRoot) closeMobileMore();
+    };
+  };
+
   mobileMenuBtn?.addEventListener('click', () => {
     shell.classList.toggle('mobile-sidebar-open');
   });
 
-  mobileMoreBtn?.addEventListener('click', () => {
-    shell.classList.toggle('mobile-sidebar-open');
-  });
+  mobileMoreBtn?.addEventListener('click', openMobileMore);
 
   backdrop?.addEventListener('click', closeMobileSidebar);
+
+  document.getElementById('mobile-fab')?.addEventListener('click', () => {
+    const route = window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'overview';
+    const routeToEntity = {
+      tasks: 'task',
+      'my-day': 'task',
+      schedules: 'schedule',
+      events: 'event',
+      projects: 'project',
+      notes: 'note',
+      habits: 'habit',
+      'yearly-goals': 'goal',
+    };
+    if (onQuickAdd) onQuickAdd(routeToEntity[route] || 'task');
+  });
+
+  if (window.visualViewport) {
+    const baseHeight = window.visualViewport.height;
+    window.visualViewport.addEventListener('resize', () => {
+      const isKeyboardOpen = window.visualViewport.height < baseHeight * 0.75;
+      document.body.classList.toggle('keyboard-open', isKeyboardOpen);
+    });
+  }
 
   document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((link) => {
     link.addEventListener('click', closeMobileSidebar);
@@ -82,6 +188,14 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.dropdown-wrap')) {
       closeAllMenus();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllMenus();
+      closeMobileSidebar();
+      closeMobileMore();
     }
   });
 

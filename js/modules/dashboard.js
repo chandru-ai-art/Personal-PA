@@ -182,6 +182,12 @@ export async function renderDashboardModule(container) {
   };
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
+  window.addEventListener('route:leaving', () => {
+    if (clockInterval) {
+      clearInterval(clockInterval);
+      clockInterval = null;
+    }
+  }, { once: true });
 
   const heroRingWrap = el('div', { className: 'float-subtle' });
   renderProgressRing(heroRingWrap, { percent: score, size: 74, strokeWidth: 7, label: 'Productivity' });
