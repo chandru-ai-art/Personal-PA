@@ -15,6 +15,7 @@ import { expandScheduleOccurrences, getScheduleDurationMinutes } from '../utils/
 import { createIcon } from '../ui/icons.js';
 import { renderBarChart, renderDonutChart, renderLineChart } from '../ui/charts.js';
 import { formatDurationShort } from './time-tracker.js';
+import { getStudyAnalyticsReport } from '../services/study-analytics-service.js';
 
 const state = {
   range: '30', // 7 | 30 | 90 | custom
@@ -256,6 +257,34 @@ export async function renderAnalyticsModule(container) {
     { label: 'Active Projects', val: projects.filter((p) => p.status !== 'Archived' && p.status !== 'Completed').length, sub: `${projects.length} total projects` },
   ];
 
+  const [{ report: studyReport }] = await Promise.all([getStudyAnalyticsReport(30)]);
+
+  const studySummaryCard = el('div', { className: 'card', style: 'margin-top:var(--space-5);' }, [
+    el('div', { className: 'card-header' }, [
+      el('h3', { className: 'card-title' }, [createIcon('graduationCap', 16), 'Study Companion Insights (Last 30 Days)']),
+      el('a', { className: 'btn btn-ghost btn-sm', href: '#/study?tab=analytics', textContent: 'Open Study Analytics' }),
+    ]),
+    el('div', { className: 'card-body' }, [
+      el('div', { className: 'kpi-grid' }, [
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Study Hours (30d)' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.totalStudyHours}h` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.focusSessionsCount} focus sessions` }),
+        ]),
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Study Streak' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.currentStreak}d` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.targetCompletionRatePct}% daily target rate` }),
+        ]),
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Planned vs Actual' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.actualHours}h / ${studyReport.plannedHours}h` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.plannedVsActualPct}% attainment` }),
+        ]),
+      ]),
+    ]),
+  ]);
+
   container.replaceChildren(
     ...[
       el('div', { className: 'module-header' }, [
@@ -314,6 +343,7 @@ export async function renderAnalyticsModule(container) {
         el('div', { className: 'card-body' }, projectProgressEl),
       ]),
     ]),
+    studySummaryCard,
     ].filter(Boolean)
   );
 }

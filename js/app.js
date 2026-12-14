@@ -20,6 +20,8 @@ import { router } from './router.js';
 import { isNativePlatform, initNativeShell } from './platform/native-bridge.js';
 import { initGlobalSearchShortcut, openGlobalSearch } from './modules/search.js';
 import { notificationService } from './modules/notifications.js';
+import { studyTimerEngine } from './services/study-timer-engine.js';
+import { extensionBridge } from './services/extension-bridge.js';
 
 async function refreshGlobalBadges() {
   const todos = await storage.getAll(COLLECTIONS.TODOS);
@@ -159,6 +161,10 @@ async function bootstrap() {
   await googleAuth.init();
   await syncManager.init();
   await notificationService.init();
+  await studyTimerEngine.init();
+  if (!isNativePlatform()) {
+    await extensionBridge.init();
+  }
 
   initNavigationChrome({
     onQuickAdd: handleQuickAdd,
@@ -189,6 +195,7 @@ async function bootstrap() {
   router.register('notes', async (c, p) => (await import('./modules/notes.js')).renderNotesModule(c, p));
   router.register('habits', async (c, p) => (await import('./modules/habits.js')).renderHabitsModule(c, p));
   router.register('time-tracker', async (c, p) => (await import('./modules/time-tracker.js')).renderTimeTrackerModule(c, p));
+  router.register('study', async (c, p) => (await import('./modules/study.js')).renderStudyModule(c, p));
   router.register('analytics', async (c, p) => (await import('./modules/analytics.js')).renderAnalyticsModule(c, p));
   router.register('settings', async (c, p) => (await import('./modules/settings.js')).renderSettingsModule(c, p));
 

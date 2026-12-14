@@ -61,6 +61,7 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
       { route: 'yearly-goals', label: 'Yearly Goals', icon: 'target' },
       { route: 'habits', label: 'Habits', icon: 'flame' },
       { route: 'time-tracker', label: 'Time Tracker', icon: 'timer' },
+      { route: 'study', label: 'Study Companion', icon: 'graduationCap' },
       { route: 'events', label: 'Events', icon: 'calendarRange' },
       { route: 'projects', label: 'Projects', icon: 'folderKanban' },
       { route: 'notes', label: 'Notes', icon: 'fileText' },

@@ -14,6 +14,11 @@ export const COLLECTIONS = {
   SETTINGS: 'settings',
   ACTIVITY_LOG: 'activity_log',
   SYNC_METADATA: 'sync_metadata',
+  STUDY_SUBJECTS: 'study_subjects',
+  STUDY_TOPICS: 'study_topics',
+  STUDY_SESSIONS: 'study_sessions',
+  STUDY_GOALS: 'study_goals',
+  STUDY_ACTIVITY_LOGS: 'study_activity_logs',
 };
 
 export const SYNCABLE_COLLECTIONS = [
@@ -29,6 +34,11 @@ export const SYNCABLE_COLLECTIONS = [
   COLLECTIONS.SETTINGS,
   COLLECTIONS.ACTIVITY_LOG,
   COLLECTIONS.SYNC_METADATA,
+  COLLECTIONS.STUDY_SUBJECTS,
+  COLLECTIONS.STUDY_TOPICS,
+  COLLECTIONS.STUDY_SESSIONS,
+  COLLECTIONS.STUDY_GOALS,
+  COLLECTIONS.STUDY_ACTIVITY_LOGS,
 ];
 
 /**
@@ -48,6 +58,11 @@ export const SHEET_TABS = {
   [COLLECTIONS.SETTINGS]: 'Settings',
   [COLLECTIONS.ACTIVITY_LOG]: 'Activity_Log',
   [COLLECTIONS.SYNC_METADATA]: 'Sync_Metadata',
+  [COLLECTIONS.STUDY_SUBJECTS]: 'Study_Subjects',
+  [COLLECTIONS.STUDY_TOPICS]: 'Study_Topics',
+  [COLLECTIONS.STUDY_SESSIONS]: 'Study_Sessions',
+  [COLLECTIONS.STUDY_GOALS]: 'Study_Goals',
+  [COLLECTIONS.STUDY_ACTIVITY_LOGS]: 'Study_Activity_Logs',
 };
 
 /**
@@ -111,6 +126,28 @@ export const SHEET_COLUMNS = {
   ],
   [COLLECTIONS.SYNC_METADATA]: [
     'id', 'collection', 'last_synced_at', 'device_id', 'schema_version', 'record_count', 'status',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.STUDY_SUBJECTS]: [
+    'id', 'title', 'color', 'target_hours_per_week', 'priority', 'status', 'description',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.STUDY_TOPICS]: [
+    'id', 'subject_id', 'title', 'estimated_minutes', 'completed_minutes', 'mastery_level',
+    'status', 'description', 'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.STUDY_SESSIONS]: [
+    'id', 'title', 'subject_id', 'topic_id', 'mode', 'date', 'start_time', 'end_time',
+    'duration_seconds', 'planned_seconds', 'breaks_taken', 'notes', 'status',
+    'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.STUDY_GOALS]: [
+    'id', 'title', 'subject_id', 'period', 'target_minutes', 'current_minutes',
+    'streak_days', 'status', 'description', 'created_at', 'updated_at', 'deleted_at',
+  ],
+  [COLLECTIONS.STUDY_ACTIVITY_LOGS]: [
+    'id', 'source', 'domain', 'url_or_video_id', 'title', 'channel_or_category', 'subject_id',
+    'date', 'start_time', 'duration_seconds', 'productive', 'status',
     'created_at', 'updated_at', 'deleted_at',
   ],
 };
@@ -307,5 +344,35 @@ export const ROUTES = {
   events: { title: 'Events', subtitle: 'Important milestones, hackathons & gatherings' },
   projects: { title: 'Projects', subtitle: 'Multi-step initiatives & progress tracking' },
   notes: { title: 'Notes & Ideas', subtitle: 'Quick thoughts, research & study notes' },
+  study: { title: 'Study Companion', subtitle: 'Subjects, topics, daily targets & study history' },
   settings: { title: 'Settings', subtitle: 'Google Sheets sync, Drive backups, themes & PWA' },
+};
+
+export const STUDY_SUBJECT_COLORS = [
+  '#6366F1',
+  '#0F766E',
+  '#38BDF8',
+  '#A78BFA',
+  '#34D399',
+  '#FBBF24',
+  '#FB7185',
+  '#F97316',
+];
+
+export const STUDY_SUBJECT_STATUSES = ['Active', 'Paused', 'Completed', 'Archived'];
+export const STUDY_TOPIC_MASTERY = ['Not Started', 'Learning', 'Practicing', 'Mastered'];
+export const STUDY_GOAL_PERIODS = ['daily', 'weekly'];
+export const STUDY_SESSION_MODES = ['stopwatch', 'countdown', 'pomodoro', 'manual'];
+
+export const DEFAULT_STUDY_SETTINGS = {
+  id: 'study_settings',
+  dailyTargetMinutes: 120,
+  weeklyTargetMinutes: 840,
+  focusDurationMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  sessionsBeforeLongBreak: 4,
+  breakRemindersEnabled: true,
+  autoLogToTimeTracker: false,
+  soundEnabled: true,
 };

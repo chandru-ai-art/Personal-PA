@@ -54,6 +54,8 @@ const ICON_PATHS = {
   copy: ['<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>', '<path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>'],
   moreHorizontal: ['<circle cx="12" cy="12" r="1"/>', '<circle cx="19" cy="12" r="1"/>', '<circle cx="5" cy="12" r="1"/>'],
   move: ['<polyline points="5 9 2 12 5 15"/>', '<polyline points="9 5 12 2 15 5"/>', '<polyline points="15 19 12 22 9 19"/>', '<polyline points="19 9 22 12 19 15"/>', '<line x1="2" x2="22" y1="12" y2="12"/>', '<line x1="12" x2="12" y1="2" y2="22"/>'],
+  bookOpen: ['<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>', '<path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'],
+  graduationCap: ['<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/>', '<path d="M22 10v6"/>', '<path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>'],
 };
 
 const ICON_CACHE = new Map();

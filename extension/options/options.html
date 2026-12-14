@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Personal PA Study Extension Settings</title>
+  <link rel="stylesheet" href="../shared/ext-ui.css" />
+  <style>
+    body { max-width: 680px; margin: 24px auto; padding: 0 16px; }
+    h1 { font-size: 18px; margin-bottom: 12px; }
+    h2 { font-size: 14px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Personal PA Study Extension — Settings &amp; Privacy</h1>
+
+  <section class="ext-card">
+    <h2>Tracking &amp; Notifications</h2>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-tracking" /> Enable permitted study website tracking</label>
+    </div>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-notifs" /> Enable timer &amp; break desktop notifications</label>
+    </div>
+    <div class="ext-field">
+      <label for="opt-idle">Idle pause threshold (seconds)</label>
+      <input id="opt-idle" class="ext-input" type="number" min="15" max="600" value="60" />
+    </div>
+    <button id="btn-save-general" class="ext-btn ext-btn-primary" type="button">Save General Settings</button>
+  </section>
+
+  <section class="ext-card">
+    <h2>YouTube Study Mode &amp; Smart Breaks</h2>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-yt-bg" /> Allow background playback (count audio when tab is hidden)</label>
+    </div>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-yt-inactive" /> Track inactive tab / unfocused window (e.g., side-by-side notes)</label>
+    </div>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-yt-autobreak" /> Automatically start break when benchmark is reached</label>
+    </div>
+    <div class="ext-field">
+      <label><input type="checkbox" id="opt-yt-sound" /> Play notification sound on benchmark &amp; break completion</label>
+    </div>
+    <div class="ext-btn-row" style="margin-bottom:8px;">
+      <div class="ext-field" style="flex:1;">
+        <label for="opt-yt-bench">Benchmark (min)</label>
+        <input id="opt-yt-bench" class="ext-input" type="number" min="1" max="240" value="25" />
+      </div>
+      <div class="ext-field" style="flex:1;">
+        <label for="opt-yt-short">Short Break (min)</label>
+        <input id="opt-yt-short" class="ext-input" type="number" min="1" max="60" value="5" />
+      </div>
+      <div class="ext-field" style="flex:1;">
+        <label for="opt-yt-long">Long Break (min)</label>
+        <input id="opt-yt-long" class="ext-input" type="number" min="5" max="90" value="15" />
+      </div>
+    </div>
+    <button id="btn-save-yt" class="ext-btn ext-btn-primary" type="button">Save YouTube Study Settings</button>
+  </section>
+
+  <section class="ext-card">
+    <h2>Built-in Permitted Study Categories</h2>
+    <p class="ext-muted" style="margin-bottom:8px;">
+      YouTube, NPTEL, Coursera, GeeksforGeeks, HackerRank, GitHub, MDN, Python Docs. Unrelated websites, passwords, and form contents are never collected.
+    </p>
+    <h2>Custom Learning Websites</h2>
+    <div class="ext-btn-row" style="margin-bottom:8px;">
+      <input id="opt-custom-domain" class="ext-input" style="flex:1;" type="text" placeholder="e.g., khanacademy.org or leetcode.com" />
+      <input id="opt-custom-cat" class="ext-input" style="width:140px;" type="text" placeholder="Category" value="Custom Learning" />
+      <button id="btn-add-site" class="ext-btn" type="button">Add Site</button>
+    </div>
+    <div id="custom-sites-list" class="ext-list"></div>
+  </section>
+
+  <section class="ext-card">
+    <h2>Personal PA App Origins (Optional Custom Host)</h2>
+    <p class="ext-muted" style="margin-bottom:8px;">
+      localhost, 127.0.0.1, and *.github.io are allowlisted by default. Add a custom Personal PA URL origin if self-hosted.
+    </p>
+    <div class="ext-btn-row" style="margin-bottom:8px;">
+      <input id="opt-app-origin" class="ext-input" style="flex:1;" type="url" placeholder="https://study.example.com" />
+      <button id="btn-add-origin" class="ext-btn" type="button">Allow Origin</button>
+    </div>
+    <div id="custom-origins-list" class="ext-list"></div>
+  </section>
+
+  <section class="ext-card">
+    <h2>Local Extension Data</h2>
+    <div class="ext-row">
+      <span id="opt-status-msg" class="ext-muted">Ready</span>
+      <button id="btn-clear-ext" class="ext-btn" type="button">Clear Local Queue &amp; Sessions</button>
+    </div>
+  </section>
+
+  <script type="module" src="./options.js"></script>
+</body>
+</html>

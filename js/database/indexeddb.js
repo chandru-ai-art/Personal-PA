@@ -20,6 +20,11 @@ export const STORE_NAMES = [
   'sync_queue',
   'sync_meta',
   'backups',
+  'study_subjects',
+  'study_topics',
+  'study_sessions',
+  'study_goals',
+  'study_activity_logs',
 ];
 
 class IndexedDBAdapter {
@@ -45,9 +50,26 @@ class IndexedDBAdapter {
         for (const storeName of STORE_NAMES) {
           if (!db.objectStoreNames.contains(storeName)) {
             const store = db.createObjectStore(storeName, { keyPath: 'id' });
-            if (['schedules', 'todos', 'events', 'projects', 'notes', 'habits', 'habit_logs', 'goals', 'time_logs'].includes(storeName)) {
+            if ([
+              'schedules', 'todos', 'events', 'projects', 'notes', 'habits', 'habit_logs', 'goals', 'time_logs',
+              'study_subjects', 'study_topics', 'study_sessions', 'study_goals', 'study_activity_logs',
+            ].includes(storeName)) {
               store.createIndex('updatedAt', 'updatedAt', { unique: false });
               store.createIndex('status', 'status', { unique: false });
+            }
+            if (storeName === 'study_topics') {
+              store.createIndex('subjectId', 'subjectId', { unique: false });
+            }
+            if (storeName === 'study_sessions') {
+              store.createIndex('date', 'date', { unique: false });
+              store.createIndex('subjectId', 'subjectId', { unique: false });
+            }
+            if (storeName === 'study_goals') {
+              store.createIndex('period', 'period', { unique: false });
+            }
+            if (storeName === 'study_activity_logs') {
+              store.createIndex('date', 'date', { unique: false });
+              store.createIndex('source', 'source', { unique: false });
             }
             if (storeName === 'time_logs') {
               store.createIndex('date', 'date', { unique: false });

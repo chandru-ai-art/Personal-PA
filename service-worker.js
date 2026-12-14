@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v6';
+const CACHE_NAME = 'personal-pa-shell-v10';
 
 const RELATIVE_ASSETS = [
   './',
@@ -28,6 +28,7 @@ const RELATIVE_ASSETS = [
   './css/dashboard.css',
   './css/calendar.css',
   './css/modules.css',
+  './css/study.css',
   './css/responsive.css',
   './css/mobile.css',
   './js/app.js',
@@ -43,7 +44,13 @@ const RELATIVE_ASSETS = [
   './js/cloud/sync-manager.js',
   './js/services/sheets-service.js',
   './js/services/excel-service.js',
+  './js/services/study-service.js',
+  './js/services/study-analytics-service.js',
+  './js/services/study-timer-engine.js',
+  './js/services/study-timer-math.js',
+  './js/services/extension-bridge.js',
   './js/database/indexeddb.js',
+  './js/database/integrity.js',
   './js/database/migration.js',
   './js/database/storage-service.js',
   './js/modules/analytics.js',
@@ -59,6 +66,14 @@ const RELATIVE_ASSETS = [
   './js/modules/schedules.js',
   './js/modules/search.js',
   './js/modules/settings.js',
+  './js/modules/study.js',
+  './js/modules/study/study-analytics.js',
+  './js/modules/study/study-dashboard.js',
+  './js/modules/study/study-subjects.js',
+  './js/modules/study/study-goals.js',
+  './js/modules/study/study-history.js',
+  './js/modules/study/study-settings.js',
+  './js/modules/study/study-timer.js',
   './js/modules/time-tracker.js',
   './js/modules/timetable.js',
   './js/modules/todos.js',

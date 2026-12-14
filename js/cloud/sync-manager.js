@@ -9,6 +9,7 @@ import { APP_CONFIG } from '../config.js';
 import { COLLECTIONS, SYNCABLE_COLLECTIONS } from '../utils/constants.js';
 import { storage } from '../database/storage-service.js';
 import { idb } from '../database/indexeddb.js';
+import { verifyLocalDatabaseIntegrity } from '../database/integrity.js';
 import { getOrCreateDeviceId } from '../database/migration.js';
 import { googleAuth } from '../auth/google-auth.js';
 import { sheetsService } from '../services/sheets-service.js';
@@ -288,6 +289,12 @@ class SyncManager {
       }
 
       if (Object.keys(collectionsToWrite).length > 0 || forcePullMerge || forcePushRestore) {
+        const integrity = await verifyLocalDatabaseIntegrity();
+        if (!integrity.ok) {
+          const sample = integrity.issues.find((i) => i.severity === 'error');
+          throw new Error(`Local integrity check blocked sync (${integrity.errorCount} error(s)): ${sample?.collection || ''} ${sample?.message || ''}`.trim());
+        }
+
         const deviceId = getOrCreateDeviceId();
         const ts = nowIso();
         const metaRows = [];
