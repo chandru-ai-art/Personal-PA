@@ -47,7 +47,7 @@ class Router {
     }
     this.currentRoute = route;
     this.currentParams = params;
-    setActiveNavRoute(route, ROUTES[route] || ROUTES.overview);
+    setActiveNavRoute(route, ROUTES[route] || ROUTES.overview, params);
 
     const container = document.getElementById('main-content');
     const handler = this.handlers.get(route);

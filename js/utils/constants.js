@@ -376,3 +376,37 @@ export const DEFAULT_STUDY_SETTINGS = {
   autoLogToTimeTracker: false,
   soundEnabled: true,
 };
+
+export const ROUTE_DESTINATION_MAP = {
+  overview: 'home',
+  tasks: 'plan',
+  'my-day': 'plan',
+  calendar: 'plan',
+  schedules: 'plan',
+  'daily-planner': 'plan',
+  'weekly-planner': 'plan',
+  'monthly-planner': 'plan',
+  timetable: 'plan',
+  projects: 'plan',
+  events: 'plan',
+  notes: 'plan',
+  study: 'study',
+  habits: 'life',
+  'yearly-goals': 'life',
+  'time-tracker': 'life',
+  analytics: 'insights',
+  excel: 'insights',
+  settings: 'settings',
+};
+
+export function getDestinationForRoute(route) {
+  return ROUTE_DESTINATION_MAP[route] || 'home';
+}
+
+export function getMobileBottomDestForRoute(route) {
+  const dest = getDestinationForRoute(route);
+  if (dest === 'home') return 'home';
+  if (dest === 'plan') return 'plan';
+  if (dest === 'study') return 'study';
+  return 'menu';
+}

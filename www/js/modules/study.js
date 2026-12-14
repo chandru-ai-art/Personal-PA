@@ -26,10 +26,18 @@ const viewState = {
   tab: 'dashboard',
 };
 
+const TAB_ALIASES = {
+  focus: 'dashboard',
+  learning: 'subjects',
+  activity: 'analytics',
+  insights: 'analytics',
+};
+
 export async function renderStudyModule(container, params = {}) {
   await studyTimerEngine.init();
-  if (params.tab && TABS.some((t) => t.id === params.tab)) {
-    viewState.tab = params.tab;
+  const normalizedTab = TAB_ALIASES[params.tab] || params.tab;
+  if (normalizedTab && TABS.some((t) => t.id === normalizedTab)) {
+    viewState.tab = normalizedTab;
   }
 
   const data = await studyService.getDashboardData();

@@ -69,91 +69,184 @@
         </button>
       </div>
 
-      <nav class="sidebar-nav" id="sidebar-nav">
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Main destinations">
+        <!-- 1. Home -->
         <div class="nav-group">
-          <span class="nav-group-label">Core Suite</span>
-          <a href="#/overview" class="nav-item" data-route="overview">
-            <span class="nav-icon" data-icon="layoutDashboard"></span>
-            <span class="nav-label">Dashboard</span>
+          <a href="#/overview" class="nav-item" data-route="overview" title="Home">
+            <span class="nav-icon" data-icon="home"></span>
+            <span class="nav-label">Home</span>
           </a>
-          <a href="#/tasks" class="nav-item" data-route="tasks">
+        </div>
+
+        <!-- 2. Plan -->
+        <div class="nav-group nav-accordion" data-nav-group="plan">
+          <button
+            type="button"
+            class="nav-item nav-accordion-trigger"
+            data-group-toggle="plan"
+            data-default-route="tasks"
+            aria-expanded="false"
+            aria-controls="nav-sub-plan"
+            title="Plan"
+          >
             <span class="nav-icon" data-icon="checkSquare"></span>
-            <span class="nav-label">My Tasks</span>
+            <span class="nav-label">Plan</span>
             <span class="nav-badge" id="badge-tasks" hidden>0</span>
-          </a>
-          <a href="#/calendar" class="nav-item" data-route="calendar">
-            <span class="nav-icon" data-icon="calendarDays"></span>
-            <span class="nav-label">Calendar</span>
-          </a>
+            <span class="nav-accordion-chevron" data-icon="chevronDown" data-icon-size="14"></span>
+          </button>
+          <div class="nav-sublist" id="nav-sub-plan" hidden>
+            <a href="#/tasks" class="nav-item nav-subitem" data-route="tasks" data-match-routes="tasks,my-day">
+              <span class="nav-icon" data-icon="checkSquare" data-icon-size="14"></span>
+              <span class="nav-label">Tasks</span>
+              <span class="nav-badge" id="badge-my-day" hidden>0</span>
+            </a>
+            <a href="#/calendar" class="nav-item nav-subitem" data-route="calendar">
+              <span class="nav-icon" data-icon="calendarDays" data-icon-size="14"></span>
+              <span class="nav-label">Calendar</span>
+            </a>
+            <a href="#/schedules" class="nav-item nav-subitem" data-route="schedules">
+              <span class="nav-icon" data-icon="clock" data-icon-size="14"></span>
+              <span class="nav-label">Schedules</span>
+            </a>
+            <a href="#/daily-planner" class="nav-item nav-subitem" data-route="daily-planner">
+              <span class="nav-icon" data-icon="sun" data-icon-size="14"></span>
+              <span class="nav-label">Daily Planner</span>
+            </a>
+            <a href="#/weekly-planner" class="nav-item nav-subitem" data-route="weekly-planner">
+              <span class="nav-icon" data-icon="table" data-icon-size="14"></span>
+              <span class="nav-label">Weekly Planner</span>
+            </a>
+            <a href="#/monthly-planner" class="nav-item nav-subitem" data-route="monthly-planner">
+              <span class="nav-icon" data-icon="calendarRange" data-icon-size="14"></span>
+              <span class="nav-label">Monthly Planner</span>
+            </a>
+            <a href="#/timetable" class="nav-item nav-subitem" data-route="timetable">
+              <span class="nav-icon" data-icon="table" data-icon-size="14"></span>
+              <span class="nav-label">Timetable</span>
+            </a>
+            <a href="#/projects" class="nav-item nav-subitem" data-route="projects">
+              <span class="nav-icon" data-icon="folderKanban" data-icon-size="14"></span>
+              <span class="nav-label">Projects</span>
+            </a>
+            <a href="#/events" class="nav-item nav-subitem" data-route="events">
+              <span class="nav-icon" data-icon="calendarRange" data-icon-size="14"></span>
+              <span class="nav-label">Events</span>
+            </a>
+            <a href="#/notes" class="nav-item nav-subitem" data-route="notes">
+              <span class="nav-icon" data-icon="fileText" data-icon-size="14"></span>
+              <span class="nav-label">Notes</span>
+            </a>
+          </div>
         </div>
 
-        <div class="nav-group">
-          <span class="nav-group-label">Planners &amp; Goals</span>
-          <a href="#/daily-planner" class="nav-item" data-route="daily-planner">
-            <span class="nav-icon" data-icon="sun"></span>
-            <span class="nav-label">Daily Planner</span>
-          </a>
-          <a href="#/weekly-planner" class="nav-item" data-route="weekly-planner">
-            <span class="nav-icon" data-icon="table"></span>
-            <span class="nav-label">Weekly Planner</span>
-          </a>
-          <a href="#/monthly-planner" class="nav-item" data-route="monthly-planner">
-            <span class="nav-icon" data-icon="calendarRange"></span>
-            <span class="nav-label">Monthly Planner</span>
-          </a>
-          <a href="#/yearly-goals" class="nav-item" data-route="yearly-goals">
-            <span class="nav-icon" data-icon="target"></span>
-            <span class="nav-label">Yearly Goals</span>
-          </a>
-          <a href="#/analytics" class="nav-item" data-route="analytics">
-            <span class="nav-icon" data-icon="barChart3"></span>
-            <span class="nav-label">Analytics</span>
-          </a>
-          <a href="#/excel" class="nav-item" data-route="excel">
-            <span class="nav-icon" data-icon="fileSpreadsheet"></span>
-            <span class="nav-label">Excel Timetable</span>
-          </a>
-        </div>
-
-        <div class="nav-group">
-          <span class="nav-group-label">Workspace Tools</span>
-          <a href="#/schedules" class="nav-item" data-route="schedules">
-            <span class="nav-icon" data-icon="clock"></span>
-            <span class="nav-label">My Schedules</span>
-          </a>
-          <a href="#/my-day" class="nav-item" data-route="my-day">
-            <span class="nav-icon" data-icon="star"></span>
-            <span class="nav-label">My Day</span>
-            <span class="nav-badge" id="badge-my-day" hidden>0</span>
-          </a>
-          <a href="#/habits" class="nav-item" data-route="habits">
-            <span class="nav-icon" data-icon="flame"></span>
-            <span class="nav-label">Goals &amp; Habits</span>
-          </a>
-          <a href="#/time-tracker" class="nav-item" data-route="time-tracker">
-            <span class="nav-icon" data-icon="timer"></span>
-            <span class="nav-label">Time Tracker</span>
-          </a>
-          <a href="#/study" class="nav-item" data-route="study">
+        <!-- 3. Study -->
+        <div class="nav-group nav-accordion" data-nav-group="study">
+          <button
+            type="button"
+            class="nav-item nav-accordion-trigger"
+            data-group-toggle="study"
+            data-default-route="study"
+            aria-expanded="false"
+            aria-controls="nav-sub-study"
+            title="Study"
+          >
             <span class="nav-icon" data-icon="graduationCap"></span>
-            <span class="nav-label">Study Companion</span>
-          </a>
-          <a href="#/events" class="nav-item" data-route="events">
-            <span class="nav-icon" data-icon="calendarRange"></span>
-            <span class="nav-label">Events</span>
-          </a>
-          <a href="#/projects" class="nav-item" data-route="projects">
-            <span class="nav-icon" data-icon="folderKanban"></span>
-            <span class="nav-label">Projects</span>
-          </a>
-          <a href="#/notes" class="nav-item" data-route="notes">
-            <span class="nav-icon" data-icon="fileText"></span>
-            <span class="nav-label">Notes</span>
-          </a>
+            <span class="nav-label">Study</span>
+            <span class="nav-accordion-chevron" data-icon="chevronDown" data-icon-size="14"></span>
+          </button>
+          <div class="nav-sublist" id="nav-sub-study" hidden>
+            <a href="#/study?tab=focus" class="nav-item nav-subitem" data-route="study" data-study-tab="focus,dashboard">
+              <span class="nav-icon" data-icon="timer" data-icon-size="14"></span>
+              <span class="nav-label">Focus</span>
+            </a>
+            <a href="#/study?tab=learning" class="nav-item nav-subitem" data-route="study" data-study-tab="learning,subjects,goals">
+              <span class="nav-icon" data-icon="bookOpen" data-icon-size="14"></span>
+              <span class="nav-label">My Learning</span>
+            </a>
+            <a href="#/study?tab=activity" class="nav-item nav-subitem" data-route="study" data-study-tab="activity">
+              <span class="nav-icon" data-icon="cloud" data-icon-size="14"></span>
+              <span class="nav-label">Activity</span>
+            </a>
+            <a href="#/study?tab=history" class="nav-item nav-subitem" data-route="study" data-study-tab="history">
+              <span class="nav-icon" data-icon="clock" data-icon-size="14"></span>
+              <span class="nav-label">History</span>
+            </a>
+            <a href="#/study?tab=insights" class="nav-item nav-subitem" data-route="study" data-study-tab="insights,analytics">
+              <span class="nav-icon" data-icon="barChart3" data-icon-size="14"></span>
+              <span class="nav-label">Study Insights</span>
+            </a>
+            <a href="#/study?tab=settings" class="nav-item nav-subitem" data-route="study" data-study-tab="settings">
+              <span class="nav-icon" data-icon="settings" data-icon-size="14"></span>
+              <span class="nav-label">Study Settings</span>
+            </a>
+          </div>
         </div>
 
+        <!-- 4. Life & Habits -->
+        <div class="nav-group nav-accordion" data-nav-group="life">
+          <button
+            type="button"
+            class="nav-item nav-accordion-trigger"
+            data-group-toggle="life"
+            data-default-route="habits"
+            aria-expanded="false"
+            aria-controls="nav-sub-life"
+            title="Life &amp; Habits"
+          >
+            <span class="nav-icon" data-icon="flame"></span>
+            <span class="nav-label">Life &amp; Habits</span>
+            <span class="nav-accordion-chevron" data-icon="chevronDown" data-icon-size="14"></span>
+          </button>
+          <div class="nav-sublist" id="nav-sub-life" hidden>
+            <a href="#/yearly-goals" class="nav-item nav-subitem" data-route="yearly-goals">
+              <span class="nav-icon" data-icon="target" data-icon-size="14"></span>
+              <span class="nav-label">Goals</span>
+            </a>
+            <a href="#/habits" class="nav-item nav-subitem" data-route="habits">
+              <span class="nav-icon" data-icon="flame" data-icon-size="14"></span>
+              <span class="nav-label">Habits</span>
+            </a>
+            <a href="#/time-tracker" class="nav-item nav-subitem" data-route="time-tracker">
+              <span class="nav-icon" data-icon="timer" data-icon-size="14"></span>
+              <span class="nav-label">Time Tracker</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 5. Insights -->
+        <div class="nav-group nav-accordion" data-nav-group="insights">
+          <button
+            type="button"
+            class="nav-item nav-accordion-trigger"
+            data-group-toggle="insights"
+            data-default-route="analytics"
+            aria-expanded="false"
+            aria-controls="nav-sub-insights"
+            title="Insights"
+          >
+            <span class="nav-icon" data-icon="barChart3"></span>
+            <span class="nav-label">Insights</span>
+            <span class="nav-accordion-chevron" data-icon="chevronDown" data-icon-size="14"></span>
+          </button>
+          <div class="nav-sublist" id="nav-sub-insights" hidden>
+            <a href="#/analytics" class="nav-item nav-subitem" data-route="analytics">
+              <span class="nav-icon" data-icon="barChart3" data-icon-size="14"></span>
+              <span class="nav-label">Workspace Analytics</span>
+            </a>
+            <a href="#/study?tab=insights" class="nav-item nav-subitem" data-route="study" data-study-tab="insights,analytics" data-insights-alias="true">
+              <span class="nav-icon" data-icon="graduationCap" data-icon-size="14"></span>
+              <span class="nav-label">Study Analytics</span>
+            </a>
+            <a href="#/excel" class="nav-item nav-subitem" data-route="excel">
+              <span class="nav-icon" data-icon="fileSpreadsheet" data-icon-size="14"></span>
+              <span class="nav-label">Reports &amp; Excel</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 6. Settings (Bottom) -->
         <div class="nav-group nav-group-bottom">
-          <a href="#/settings" class="nav-item" data-route="settings">
+          <a href="#/settings" class="nav-item" data-route="settings" title="Settings">
             <span class="nav-icon" data-icon="settings"></span>
             <span class="nav-label">Settings</span>
           </a>
@@ -309,27 +402,23 @@
       <span data-icon="plus" data-icon-size="22"></span>
     </button>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Bottom Navigation (4 Approved Destinations: Home, Plan, Study, Menu) -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
-      <a href="#/overview" class="mobile-bottom-item" data-route="overview">
-        <span data-icon="layoutDashboard" data-icon-size="18"></span>
-        <span>Dashboard</span>
+      <a href="#/overview" class="mobile-bottom-item" data-route="overview" data-mobile-dest="home">
+        <span data-icon="home" data-icon-size="18"></span>
+        <span>Home</span>
       </a>
-      <a href="#/tasks" class="mobile-bottom-item" data-route="tasks">
+      <a href="#/tasks" class="mobile-bottom-item" data-route="tasks" data-mobile-dest="plan">
         <span data-icon="checkSquare" data-icon-size="18"></span>
-        <span>Tasks</span>
+        <span>Plan</span>
       </a>
-      <a href="#/daily-planner" class="mobile-bottom-item" data-route="daily-planner">
-        <span data-icon="sun" data-icon-size="18"></span>
-        <span>Daily</span>
+      <a href="#/study" class="mobile-bottom-item" data-route="study" data-mobile-dest="study">
+        <span data-icon="graduationCap" data-icon-size="18"></span>
+        <span>Study</span>
       </a>
-      <a href="#/calendar" class="mobile-bottom-item" data-route="calendar">
-        <span data-icon="calendarDays" data-icon-size="18"></span>
-        <span>Calendar</span>
-      </a>
-      <button id="mobile-more-btn" class="mobile-bottom-item" type="button" aria-label="Open all modules menu">
-        <span data-icon="moreHorizontal" data-icon-size="18"></span>
-        <span>More</span>
+      <button id="mobile-more-btn" class="mobile-bottom-item" type="button" data-mobile-dest="menu" aria-label="Open Menu">
+        <span data-icon="menu" data-icon-size="18"></span>
+        <span>Menu</span>
       </button>
     </nav>
   </div>

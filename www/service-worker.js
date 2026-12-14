@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v10';
+const CACHE_NAME = 'personal-pa-shell-v11';
 
 const RELATIVE_ASSETS = [
   './',

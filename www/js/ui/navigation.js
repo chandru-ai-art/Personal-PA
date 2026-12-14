@@ -1,10 +1,39 @@
 /**
- * Navigation Chrome Controller: Sidebar collapse, mobile drawer, topbar menus, badges.
+ * Navigation Chrome Controller:
+ * - Six-destination collapsible sidebar with single-expanded-group accordion
+ * - 4-item mobile bottom navigation (Home, Plan, Study, Menu) + Menu launcher sheet
+ * - Keyboard navigation, screen-reader attributes & active-route highlighting
  */
+import { getDestinationForRoute, getMobileBottomDestForRoute } from '../utils/constants.js';
 import { createIcon } from './icons.js';
 import { themeManager } from './theme.js';
 
 const SIDEBAR_COLLAPSE_KEY = 'ppa_sidebar_collapsed';
+let expandedGroupId = null;
+let lastClickedAliasGroup = null;
+
+function isSidebarRailOnly() {
+  const shell = document.getElementById('app-shell');
+  if (!shell) return false;
+  if (shell.classList.contains('mobile-sidebar-open')) return false;
+  const w = window.innerWidth;
+  if (w >= 1024) return shell.classList.contains('sidebar-collapsed');
+  if (w >= 768) return true;
+  return false;
+}
+
+export function setExpandedNavGroup(groupId) {
+  expandedGroupId = groupId || null;
+  document.querySelectorAll('#sidebar-nav .nav-accordion').forEach((groupEl) => {
+    const id = groupEl.dataset.navGroup;
+    const isOpen = Boolean(groupId && id === groupId);
+    const trigger = groupEl.querySelector('.nav-accordion-trigger');
+    const sublist = groupEl.querySelector('.nav-sublist');
+    groupEl.classList.toggle('is-open', isOpen);
+    if (trigger) trigger.setAttribute('aria-expanded', String(isOpen));
+    if (sublist) sublist.hidden = !isOpen;
+  });
+}
 
 export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, onAccountClick, onThemeChange }) {
   const shell = document.getElementById('app-shell');
@@ -12,20 +41,30 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
   const mobileMoreBtn = document.getElementById('mobile-more-btn');
   const backdrop = document.getElementById('sidebar-backdrop');
+  const sidebarNav = document.getElementById('sidebar-nav');
 
   // Restore sidebar collapse state
   try {
-    if (localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true') {
+    const isCollapsed = localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
+    if (isCollapsed) {
       shell.classList.add('sidebar-collapsed');
       collapseBtn?.replaceChildren(createIcon('panelLeftOpen', 16));
+      collapseBtn?.setAttribute('aria-expanded', 'false');
+    } else {
+      collapseBtn?.setAttribute('aria-expanded', 'true');
     }
   } catch {
     // ignore
   }
 
   collapseBtn?.addEventListener('click', () => {
+    if (window.innerWidth < 768) {
+      shell.classList.remove('mobile-sidebar-open');
+      return;
+    }
     const collapsed = shell.classList.toggle('sidebar-collapsed');
     collapseBtn.replaceChildren(createIcon(collapsed ? 'panelLeftOpen' : 'panelLeftClose', 16));
+    collapseBtn.setAttribute('aria-expanded', String(!collapsed));
     try {
       localStorage.setItem(SIDEBAR_COLLAPSE_KEY, String(collapsed));
     } catch {
@@ -33,156 +72,62 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
     }
   });
 
-  const closeMobileSidebar = () => shell.classList.remove('mobile-sidebar-open');
-
-  const closeMobileMore = () => {
-    const moreRoot = document.getElementById('mobile-more-root');
-    if (!moreRoot) return;
-    moreRoot.replaceChildren();
-    moreRoot.hidden = true;
-  };
-
-  const openMobileMore = () => {
-    const moreRoot = document.getElementById('mobile-more-root');
-    if (!moreRoot) {
-      shell.classList.toggle('mobile-sidebar-open');
-      return;
-    }
-    if (!moreRoot.hidden) {
-      closeMobileMore();
-      return;
-    }
-
-    const items = [
-      { route: 'my-day', label: 'My Day', icon: 'star' },
-      { route: 'schedules', label: 'Schedules', icon: 'clock' },
-      { route: 'weekly-planner', label: 'Weekly', icon: 'table' },
-      { route: 'monthly-planner', label: 'Monthly', icon: 'calendarRange' },
-      { route: 'yearly-goals', label: 'Yearly Goals', icon: 'target' },
-      { route: 'habits', label: 'Habits', icon: 'flame' },
-      { route: 'time-tracker', label: 'Time Tracker', icon: 'timer' },
-      { route: 'study', label: 'Study Companion', icon: 'graduationCap' },
-      { route: 'events', label: 'Events', icon: 'calendarRange' },
-      { route: 'projects', label: 'Projects', icon: 'folderKanban' },
-      { route: 'notes', label: 'Notes', icon: 'fileText' },
-      { route: 'analytics', label: 'Analytics', icon: 'barChart3' },
-      { route: 'excel', label: 'Excel', icon: 'fileSpreadsheet' },
-      { route: 'settings', label: 'Settings', icon: 'settings' },
-    ];
-
-    const dialog = document.createElement('div');
-    dialog.className = 'modal-dialog';
-    dialog.setAttribute('role', 'dialog');
-    dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-label', 'All modules');
-
-    const handle = document.createElement('div');
-    handle.className = 'sheet-drag-handle';
-    handle.setAttribute('aria-hidden', 'true');
-
-    const header = document.createElement('div');
-    header.className = 'modal-header';
-    const title = document.createElement('h2');
-    title.className = 'modal-title';
-    title.textContent = 'All Modules';
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'icon-btn';
-    closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close menu');
-    closeBtn.appendChild(createIcon('x', 16));
-    closeBtn.addEventListener('click', closeMobileMore);
-    header.append(title, closeBtn);
-
-    const body = document.createElement('div');
-    body.className = 'modal-body';
-
-    const utilities = document.createElement('div');
-    utilities.className = 'mobile-more-utilities';
-
-    const userName = document.getElementById('sidebar-user-name')?.textContent || 'Local Workspace';
-    const userEmail = document.getElementById('sidebar-user-email')?.textContent || 'Tap to connect Google Sync';
-    const acctBtn = document.createElement('button');
-    acctBtn.type = 'button';
-    acctBtn.className = 'mobile-more-account-btn';
-    const acctLeft = document.createElement('div');
-    acctLeft.style.cssText = 'display:flex;align-items:center;gap:10px;min-width:0;';
-    acctLeft.appendChild(createIcon('user', 18));
-    const acctText = document.createElement('div');
-    acctText.style.cssText = 'min-width:0;';
-    const acctTitle = document.createElement('div');
-    acctTitle.style.cssText = 'font-size:13px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-    acctTitle.textContent = userName;
-    const acctSub = document.createElement('div');
-    acctSub.style.cssText = 'font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-    acctSub.textContent = userEmail;
-    acctText.append(acctTitle, acctSub);
-    acctLeft.appendChild(acctText);
-    acctBtn.append(acctLeft, createIcon('chevronRight', 16));
-    acctBtn.addEventListener('click', () => {
-      closeMobileMore();
-      if (onAccountClick) onAccountClick();
+  // Accordion triggers (one expanded navigation group at a time)
+  document.querySelectorAll('#sidebar-nav .nav-accordion-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const groupId = trigger.dataset.groupToggle;
+      if (isSidebarRailOnly()) {
+        const defaultRoute = trigger.dataset.defaultRoute || 'overview';
+        window.location.hash = `#/${defaultRoute}`;
+        return;
+      }
+      setExpandedNavGroup(expandedGroupId === groupId ? null : groupId);
     });
-
-    const themeRow = document.createElement('div');
-    themeRow.className = 'mobile-more-theme-row';
-    const themeLabel = document.createElement('span');
-    themeLabel.style.cssText = 'font-size:13px;font-weight:600;color:var(--text-primary);';
-    themeLabel.textContent = 'Appearance';
-    const themePills = document.createElement('div');
-    themePills.className = 'mobile-more-theme-pills';
-    const themeOpts = [
-      { id: 'light', label: 'Light' },
-      { id: 'dark', label: 'Dark' },
-      { id: 'system', label: 'Auto' },
-    ];
-    themeOpts.forEach((opt) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `mobile-more-theme-btn${themeManager.preference === opt.id ? ' active' : ''}`;
-      btn.textContent = opt.label;
-      btn.addEventListener('click', () => {
-        themeManager.applyTheme(opt.id);
-        if (onThemeChange) onThemeChange(opt.id);
-        themePills.querySelectorAll('.mobile-more-theme-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-      });
-      themePills.appendChild(btn);
-    });
-    themeRow.append(themeLabel, themePills);
-
-    utilities.append(acctBtn, themeRow);
-
-    const grid = document.createElement('div');
-    grid.className = 'mobile-more-grid';
-
-    const currentRoute = window.location.hash.replace(/^#\/?/, '').split('?')[0] || 'overview';
-    items.forEach((item) => {
-      const link = document.createElement('a');
-      link.href = `#/${item.route}`;
-      link.className = `mobile-more-tile${currentRoute === item.route ? ' active' : ''}`;
-      link.appendChild(createIcon(item.icon, 20));
-      const span = document.createElement('span');
-      span.textContent = item.label;
-      link.appendChild(span);
-      link.addEventListener('click', closeMobileMore);
-      grid.appendChild(link);
-    });
-
-    body.append(utilities, grid);
-    dialog.append(handle, header, body);
-    moreRoot.replaceChildren(dialog);
-    moreRoot.hidden = false;
-
-    moreRoot.onclick = (e) => {
-      if (e.target === moreRoot) closeMobileMore();
-    };
-  };
-
-  mobileMenuBtn?.addEventListener('click', () => {
-    shell.classList.toggle('mobile-sidebar-open');
   });
 
-  mobileMoreBtn?.addEventListener('click', openMobileMore);
+  // Track explicit click on Insights -> Study Analytics alias
+  document.querySelectorAll('#sidebar-nav .nav-subitem').forEach((link) => {
+    link.addEventListener('click', () => {
+      lastClickedAliasGroup = link.dataset.insightsAlias === 'true' ? 'insights' : null;
+    });
+  });
+
+  // Keyboard navigation across visible sidebar items
+  sidebarNav?.addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const focusables = [...sidebarNav.querySelectorAll('a.nav-item, button.nav-accordion-trigger')]
+      .filter((node) => {
+        const sublist = node.closest('.nav-sublist');
+        return !sublist || !sublist.hidden;
+      });
+    const idx = focusables.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowDown') nextIdx = (idx + 1) % focusables.length;
+    else if (e.key === 'ArrowUp') nextIdx = (idx - 1 + focusables.length) % focusables.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = focusables.length - 1;
+    focusables[nextIdx]?.focus();
+  });
+
+  const closeMobileSidebar = () => {
+    shell.classList.remove('mobile-sidebar-open');
+    mobileMoreBtn?.setAttribute('aria-expanded', 'false');
+  };
+
+  const openMobileDrawerMenu = () => {
+    const isOpen = shell.classList.toggle('mobile-sidebar-open');
+    mobileMoreBtn?.setAttribute('aria-expanded', String(isOpen));
+    if (isOpen) {
+      const activeItem = document.querySelector('#sidebar-nav .nav-item.active') || document.querySelector('#sidebar-nav .nav-item');
+      requestAnimationFrame(() => activeItem?.focus());
+    }
+  };
+
+  mobileMenuBtn?.addEventListener('click', openMobileDrawerMenu);
+
+  mobileMoreBtn?.addEventListener('click', openMobileDrawerMenu);
 
   backdrop?.addEventListener('click', closeMobileSidebar);
 
@@ -209,7 +154,7 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
     });
   }
 
-  document.querySelectorAll('#sidebar-nav .nav-item, #mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((link) => {
+  document.querySelectorAll('#sidebar-nav a.nav-item, #mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((link) => {
     link.addEventListener('click', closeMobileSidebar);
   });
 
@@ -253,7 +198,6 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
     if (e.key === 'Escape') {
       closeAllMenus();
       closeMobileSidebar();
-      closeMobileMore();
     }
   });
 
@@ -294,18 +238,48 @@ export function initNavigationChrome({ onQuickAdd, onOpenSearch, onSyncClick, on
   });
 }
 
-export function setActiveNavRoute(route, meta = {}) {
-  document.querySelectorAll('#sidebar-nav .nav-item').forEach((item) => {
-    item.classList.toggle('active', item.dataset.route === route);
-  });
-  const primaryBottomRoutes = ['overview', 'tasks', 'daily-planner', 'calendar'];
-  document.querySelectorAll('#mobile-bottom-nav .mobile-bottom-item[data-route]').forEach((item) => {
-    item.classList.toggle('active', item.dataset.route === route);
-  });
-  const moreBtn = document.getElementById('mobile-more-btn');
-  if (moreBtn) {
-    moreBtn.classList.toggle('active', !primaryBottomRoutes.includes(route));
+export function setActiveNavRoute(route, meta = {}, params = {}) {
+  let activeDest = getDestinationForRoute(route);
+  if (route === 'study' && (params.tab === 'analytics' || params.tab === 'insights') && lastClickedAliasGroup === 'insights') {
+    activeDest = 'insights';
   }
+  const activeStudyTab = params.tab || 'focus';
+
+  // Highlight leaf items & clear old aria-current
+  document.querySelectorAll('#sidebar-nav a.nav-item').forEach((item) => {
+    const matchRoutes = item.dataset.matchRoutes ? item.dataset.matchRoutes.split(',') : [item.dataset.route];
+    let isMatch = matchRoutes.includes(route);
+    if (isMatch && route === 'study' && item.dataset.studyTab) {
+      const tabs = item.dataset.studyTab.split(',');
+      const isInsightsAlias = item.dataset.insightsAlias === 'true';
+      isMatch = tabs.includes(activeStudyTab) && (activeDest === 'insights' ? isInsightsAlias : !isInsightsAlias);
+    }
+    item.classList.toggle('active', isMatch);
+    if (isMatch) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+
+  // Highlight parent destination trigger & enforce single expanded group
+  document.querySelectorAll('#sidebar-nav .nav-accordion-trigger').forEach((trigger) => {
+    const isGroupActive = trigger.dataset.groupToggle === activeDest;
+    trigger.classList.toggle('group-active', isGroupActive);
+  });
+
+  if (['plan', 'study', 'life', 'insights'].includes(activeDest)) {
+    setExpandedNavGroup(activeDest);
+  } else {
+    setExpandedNavGroup(null);
+  }
+
+  // 4-item mobile bottom navigation (Home, Plan, Study, Menu)
+  const mobileDest = getMobileBottomDestForRoute(route);
+  document.querySelectorAll('#mobile-bottom-nav .mobile-bottom-item').forEach((item) => {
+    const isActive = item.dataset.mobileDest === mobileDest;
+    item.classList.toggle('active', isActive);
+    if (isActive && item.tagName === 'A') item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+
   const titleEl = document.getElementById('topbar-title');
   const subEl = document.getElementById('topbar-subtitle');
   if (titleEl && meta.title) titleEl.textContent = meta.title;
