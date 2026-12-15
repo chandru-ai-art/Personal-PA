@@ -15,6 +15,7 @@ import { expandScheduleOccurrences, getScheduleDurationMinutes } from '../utils/
 import { createIcon } from '../ui/icons.js';
 import { renderBarChart, renderDonutChart, renderLineChart } from '../ui/charts.js';
 import { formatDurationShort } from './time-tracker.js';
+import { getStudyAnalyticsReport } from '../services/study-analytics-service.js';
 
 const state = {
   range: '30', // 7 | 30 | 90 | custom
@@ -131,9 +132,9 @@ export async function renderAnalyticsModule(container) {
 
   // Completed vs Pending Tasks Donut
   const taskStatusSegments = [
-    { label: 'Completed', value: completedTasks.length, color: '#34D399' },
-    { label: 'Pending (On Time)', value: Math.max(0, pendingTasks.length - overdueTasks.length), color: '#38BDF8' },
-    { label: 'Overdue', value: overdueTasks.length, color: '#FB7185' },
+    { label: 'Completed', value: completedTasks.length, color: 'var(--chart-emerald)' },
+    { label: 'Pending (On Time)', value: Math.max(0, pendingTasks.length - overdueTasks.length), color: 'var(--chart-sky)' },
+    { label: 'Overdue', value: overdueTasks.length, color: 'var(--chart-rose)' },
   ].filter((s) => s.value > 0);
 
   // Focus minutes per day (last 7 days)
@@ -228,7 +229,7 @@ export async function renderAnalyticsModule(container) {
     ? el('div', { className: 'filter-bar' }, [
         el('label', { className: 'form-label', textContent: 'From:' }),
         el('input', {
-          className: 'form-control',
+          className: 'form-control analytics-date-input',
           style: 'width:auto;',
           type: 'date',
           value: state.customStart,
@@ -236,7 +237,7 @@ export async function renderAnalyticsModule(container) {
         }),
         el('label', { className: 'form-label', textContent: 'To:' }),
         el('input', {
-          className: 'form-control',
+          className: 'form-control analytics-date-input',
           style: 'width:auto;',
           type: 'date',
           value: state.customEnd,
@@ -256,15 +257,44 @@ export async function renderAnalyticsModule(container) {
     { label: 'Active Projects', val: projects.filter((p) => p.status !== 'Archived' && p.status !== 'Completed').length, sub: `${projects.length} total projects` },
   ];
 
-  container.replaceChildren(
-    el('div', { className: 'module-header' }, [
-      el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Productivity Analytics' }),
-        el('p', { textContent: `Real workspace metrics from ${startStr} to ${endStr}` }),
-      ]),
-      el('div', { className: 'module-actions' }, [rangeTabs]),
+  const [{ report: studyReport }] = await Promise.all([getStudyAnalyticsReport(30)]);
+
+  const studySummaryCard = el('div', { className: 'card', style: 'margin-top:var(--space-5);' }, [
+    el('div', { className: 'card-header' }, [
+      el('h3', { className: 'card-title' }, [createIcon('graduationCap', 16), 'Study Companion Insights (Last 30 Days)']),
+      el('a', { className: 'btn btn-ghost btn-sm', href: '#/study?tab=analytics', textContent: 'Open Study Analytics' }),
     ]),
-    customRow,
+    el('div', { className: 'card-body' }, [
+      el('div', { className: 'kpi-grid-3' }, [
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Study Hours (30d)' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.totalStudyHours}h` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.focusSessionsCount} focus sessions` }),
+        ]),
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Study Streak' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.currentStreak}d` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.targetCompletionRatePct}% daily target rate` }),
+        ]),
+        el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
+          el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Planned vs Actual' })]),
+          el('div', { className: 'kpi-value', textContent: `${studyReport.actualHours}h / ${studyReport.plannedHours}h` }),
+          el('div', { className: 'kpi-sub', textContent: `${studyReport.plannedVsActualPct}% attainment` }),
+        ]),
+      ]),
+    ]),
+  ]);
+
+  container.replaceChildren(
+    ...[
+      el('div', { className: 'module-header' }, [
+        el('div', { className: 'module-title-block' }, [
+          el('h2', { textContent: 'Productivity Analytics' }),
+          el('p', { textContent: `Real workspace metrics from ${startStr} to ${endStr}` }),
+        ]),
+        el('div', { className: 'module-actions' }, [rangeTabs]),
+      ]),
+      customRow,
     el('section', { className: 'kpi-grid' },
       metrics.map((m) =>
         el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
@@ -312,6 +342,8 @@ export async function renderAnalyticsModule(container) {
         el('div', { className: 'card-header' }, [el('h3', { className: 'card-title' }, [createIcon('folderKanban', 16), 'Project Progress'])]),
         el('div', { className: 'card-body' }, projectProgressEl),
       ]),
-    ])
+    ]),
+    studySummaryCard,
+    ].filter(Boolean)
   );
 }

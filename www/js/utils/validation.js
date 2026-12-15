@@ -186,6 +186,74 @@ export function validateRecord(collection, input) {
     data.status = cleanText(data.status || 'completed', 40);
   }
 
+  if (collection === COLLECTIONS.STUDY_SUBJECTS) {
+    data.color = cleanText(data.color || '#6366F1', 24);
+    const hrs = Number(data.targetHoursPerWeek ?? 5);
+    data.targetHoursPerWeek = Number.isFinite(hrs) && hrs >= 0 ? Math.min(168, hrs) : 5;
+    data.priority = ['low', 'medium', 'high', 'urgent'].includes(data.priority) ? data.priority : 'medium';
+    data.status = cleanText(data.status || 'Active', 40);
+  }
+
+  if (collection === COLLECTIONS.STUDY_TOPICS) {
+    data.subjectId = cleanText(data.subjectId || '', 120);
+    if (!data.subjectId) errors.push('Subject is required for a topic.');
+    const est = Number(data.estimatedMinutes ?? 60);
+    const comp = Number(data.completedMinutes ?? 0);
+    data.estimatedMinutes = Number.isFinite(est) && est >= 0 ? Math.min(100000, Math.round(est)) : 60;
+    data.completedMinutes = Number.isFinite(comp) && comp >= 0 ? Math.min(100000, Math.round(comp)) : 0;
+    data.masteryLevel = cleanText(data.masteryLevel || 'Not Started', 40);
+    data.status = cleanText(data.status || (data.masteryLevel === 'Mastered' ? 'completed' : 'active'), 40);
+  }
+
+  if (collection === COLLECTIONS.STUDY_SESSIONS) {
+    if (!isValidDateStr(data.date)) errors.push('Valid study session date (YYYY-MM-DD) is required.');
+    if (data.startTime && !isValidTimeStr(data.startTime)) errors.push('Start time must be HH:MM.');
+    if (data.endTime && !isValidTimeStr(data.endTime)) errors.push('End time must be HH:MM.');
+    const dur = Number(data.durationSeconds ?? 0);
+    if (!Number.isFinite(dur) || dur <= 0) {
+      errors.push('Study session duration must be greater than 0 seconds.');
+    }
+    data.durationSeconds = Math.max(1, Math.round(Number.isFinite(dur) ? dur : 0));
+    const planned = Number(data.plannedSeconds ?? 0);
+    data.plannedSeconds = Number.isFinite(planned) && planned >= 0 ? Math.round(planned) : 0;
+    const breaks = Number(data.breaksTaken ?? 0);
+    data.breaksTaken = Number.isFinite(breaks) && breaks >= 0 ? Math.round(breaks) : 0;
+    data.subjectId = cleanText(data.subjectId || '', 120);
+    data.topicId = cleanText(data.topicId || '', 120);
+    data.mode = ['stopwatch', 'countdown', 'pomodoro', 'manual'].includes(data.mode) ? data.mode : 'manual';
+    data.notes = cleanText(data.notes || '', 2000);
+    data.status = cleanText(data.status || 'completed', 40);
+  }
+
+  if (collection === COLLECTIONS.STUDY_GOALS) {
+    data.subjectId = cleanText(data.subjectId || '', 120);
+    data.period = ['daily', 'weekly'].includes(data.period) ? data.period : 'daily';
+    const targetMin = Number(data.targetMinutes ?? 60);
+    const curMin = Number(data.currentMinutes ?? 0);
+    const streak = Number(data.streakDays ?? 0);
+    if (!Number.isFinite(targetMin) || targetMin <= 0) {
+      errors.push('Target minutes must be greater than 0.');
+    }
+    data.targetMinutes = Math.max(1, Math.round(Number.isFinite(targetMin) ? targetMin : 60));
+    data.currentMinutes = Number.isFinite(curMin) && curMin >= 0 ? Math.round(curMin) : 0;
+    data.streakDays = Number.isFinite(streak) && streak >= 0 ? Math.round(streak) : 0;
+    data.status = cleanText(data.status || 'Active', 40);
+  }
+
+  if (collection === COLLECTIONS.STUDY_ACTIVITY_LOGS) {
+    if (!isValidDateStr(data.date)) errors.push('Valid activity date (YYYY-MM-DD) is required.');
+    data.source = ['web', 'youtube', 'manual'].includes(data.source) ? data.source : 'web';
+    data.domain = cleanText(data.domain || '', 200);
+    data.urlOrVideoId = cleanText(data.urlOrVideoId || '', 500);
+    data.channelOrCategory = cleanText(data.channelOrCategory || '', 120);
+    data.subjectId = cleanText(data.subjectId || '', 120);
+    if (data.startTime && !isValidTimeStr(data.startTime)) errors.push('Start time must be HH:MM.');
+    const dur = Number(data.durationSeconds ?? 0);
+    data.durationSeconds = Number.isFinite(dur) && dur >= 0 ? Math.round(dur) : 0;
+    data.productive = data.productive !== false;
+    data.status = cleanText(data.status || 'logged', 40);
+  }
+
   return {
     valid: errors.length === 0,
     errors,
@@ -215,6 +283,11 @@ export function validateImportPayload(raw) {
     COLLECTIONS.SETTINGS,
     COLLECTIONS.ACTIVITY_LOG,
     COLLECTIONS.SYNC_METADATA,
+    COLLECTIONS.STUDY_SUBJECTS,
+    COLLECTIONS.STUDY_TOPICS,
+    COLLECTIONS.STUDY_SESSIONS,
+    COLLECTIONS.STUDY_GOALS,
+    COLLECTIONS.STUDY_ACTIVITY_LOGS,
   ];
   const collections = {};
   let foundAny = false;

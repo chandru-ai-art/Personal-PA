@@ -456,3 +456,69 @@ export async function downloadSampleTemplate(format = 'xlsx') {
     rows: sampleRows,
   });
 }
+
+export function buildStudyExportTables({ subjects = [], topics = [], sessions = [], goals = [], activityLogs = [] } = {}) {
+  const subjectMap = new Map(subjects.map((s) => [s.id, s.title]));
+  const topicMap = new Map(topics.map((t) => [t.id, t.title]));
+
+  return {
+    Study_Sessions: [
+      ['ID', 'Title', 'Subject', 'Topic', 'Mode', 'Date', 'Start Time', 'End Time', 'Duration (min)', 'Planned (min)', 'Breaks', 'Notes'],
+      ...sessions.map((s) => [
+        s.id || '',
+        s.title || '',
+        subjectMap.get(s.subjectId) || '',
+        topicMap.get(s.topicId) || '',
+        s.mode || 'manual',
+        s.date || '',
+        s.startTime || '',
+        s.endTime || '',
+        Math.round(Number(s.durationSeconds || 0) / 60),
+        Math.round(Number(s.plannedSeconds || 0) / 60),
+        Number(s.breaksTaken || 0),
+        s.notes || '',
+      ]),
+    ],
+    Study_Subjects: [
+      ['ID', 'Title', 'Color', 'Target Hours/Week', 'Priority', 'Status', 'Description'],
+      ...subjects.map((s) => [
+        s.id || '', s.title || '', s.color || '', Number(s.targetHoursPerWeek || 0),
+        s.priority || 'medium', s.status || 'Active', s.description || '',
+      ]),
+    ],
+    Study_Topics: [
+      ['ID', 'Subject', 'Title', 'Estimated (min)', 'Completed (min)', 'Mastery', 'Status'],
+      ...topics.map((t) => [
+        t.id || '', subjectMap.get(t.subjectId) || '', t.title || '',
+        Number(t.estimatedMinutes || 0), Number(t.completedMinutes || 0),
+        t.masteryLevel || 'Not Started', t.status || 'active',
+      ]),
+    ],
+    Study_Goals: [
+      ['ID', 'Title', 'Subject', 'Period', 'Target (min)', 'Current (min)', 'Status'],
+      ...goals.map((g) => [
+        g.id || '', g.title || '', subjectMap.get(g.subjectId) || 'All Subjects',
+        g.period || 'daily', Number(g.targetMinutes || 0), Number(g.currentMinutes || 0), g.status || 'Active',
+      ]),
+    ],
+    Website_Activity: [
+      ['ID', 'Source', 'Category', 'Domain', 'Title', 'Date', 'Duration (min)', 'Productive'],
+      ...activityLogs.map((a) => [
+        a.id || '', a.source || 'web', a.channelOrCategory || '', a.domain || '',
+        a.title || '', a.date || '', Math.round(Number(a.durationSeconds || 0) / 60),
+        a.productive !== false ? 'Yes' : 'No',
+      ]),
+    ],
+  };
+}
+
+export async function exportStudyWorkbook(data = {}, filename = `personal-pa-study-${todayDateStr()}`) {
+  const XLSX = await loadSheetJs();
+  const tables = buildStudyExportTables(data);
+  const wb = XLSX.utils.book_new();
+  for (const [sheetName, aoa] of Object.entries(tables)) {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  }
+  XLSX.writeFile(wb, `${filename}.xlsx`);
+}

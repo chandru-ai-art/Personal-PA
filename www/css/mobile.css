@@ -1,0 +1,992 @@
+/* ==========================================================================
+   Personal PA — Mobile Native Material Design 3 Stylesheet
+   STRICTLY SCOPED: All visual changes apply only below 768px (phones / small
+   tablets). Desktop (>= 1024px) and Large Tablet (>= 768px) remain untouched.
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  .mobile-only-control {
+    display: none;
+  }
+}
+
+/* Tablet + Mobile Timetable Board Switch (use Mobile Day Selector below 1024px) */
+@media (max-width: 1023px) {
+  .tt-week-desktop {
+    display: none;
+  }
+
+  .tt-mobile-week {
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+
+  /* Prevent native select/input inline width overrides from overflowing narrow screens */
+  select.form-select {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  /* ------------------------------------------------------------------------
+     1. Mobile Top App Bar (Material Design 3 Small Top App Bar + Scroll Elevation)
+     ------------------------------------------------------------------------ */
+  .topbar {
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 10px 0 16px;
+    gap: 8px;
+    background: var(--bg-canvas);
+    border-bottom: 1px solid transparent;
+    transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
+
+  .topbar.is-scrolled {
+    background: var(--bg-elevated);
+    border-bottom-color: var(--border-subtle);
+    box-shadow: var(--shadow-xs);
+  }
+
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  /* Bottom nav + More sheet handle all navigation on phones; free 44px for title */
+  .topbar .mobile-menu-btn,
+  .topbar .desktop-only-control,
+  .topbar-center {
+    display: none;
+  }
+
+  .topbar-title {
+    font-size: 1.0625rem; /* 17px M3 compact title */
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+  }
+
+  .topbar-subtitle {
+    display: none;
+  }
+
+  .topbar-right {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .topbar-right .hide-sm {
+    display: none;
+  }
+
+  .topbar-right .icon-btn,
+  .topbar-right .mobile-only-control,
+  .topbar-right #nami-trigger-btn,
+  .topbar-right #topbar-account-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    display: inline-flex;
+    border-radius: var(--radius-full);
+  }
+
+  .topbar-right .sync-pill {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .profile-dropdown-menu {
+    min-width: min(260px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
+
+  /* Compact icon-dot status pill under 600px so longer screen titles never truncate at 320px */
+  @media (max-width: 599px) {
+    .topbar-right .sync-pill {
+      padding: 0 9px;
+      gap: 5px;
+    }
+
+    .topbar-right .sync-label {
+      display: none;
+    }
+  }
+
+  @media (max-width: 359px) {
+    .topbar {
+      padding: env(safe-area-inset-top, 0px) 6px 0 10px;
+      gap: 4px;
+    }
+
+    .topbar-title {
+      font-size: 0.9375rem;
+    }
+
+    .topbar-right {
+      gap: 2px;
+    }
+
+    .topbar-right .icon-btn,
+    .topbar-right .mobile-only-control,
+    .topbar-right #nami-trigger-btn,
+    .topbar-right #topbar-account-btn,
+    .topbar-right .sync-pill {
+      width: 36px;
+      min-width: 36px;
+      padding: 0;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     2. Main Content Area & Safe Bottom Padding
+     ------------------------------------------------------------------------ */
+  .app-shell {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+  }
+
+  .app-main {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 84px);
+  }
+
+  .route-enter {
+    animation: mobile-route-enter 180ms var(--ease-out);
+  }
+
+  @keyframes mobile-route-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .main-content {
+    width: 100%;
+    padding: 14px 12px 20px;
+    max-width: 100%;
+  }
+
+  @media (min-width: 480px) {
+    .main-content {
+      padding: 16px;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     3. M3 Bottom Navigation Bar & Active Pill Indicator
+     ------------------------------------------------------------------------ */
+  .mobile-bottom-nav {
+    min-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-elevated);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-nav-up);
+    gap: 2px;
+  }
+
+  .mobile-bottom-item {
+    min-height: 54px;
+    padding: 4px 2px;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-tertiary);
+    background: transparent;
+    border-radius: var(--radius-md);
+    position: relative;
+    -webkit-touch-callout: none;
+  }
+
+  .mobile-bottom-item span[data-icon] {
+    width: 64px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color var(--transition-fast), color var(--transition-fast), transform 140ms var(--ease-out);
+  }
+
+  .mobile-bottom-item.active {
+    background: transparent;
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+
+  .mobile-bottom-item.active span[data-icon] {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    animation: m3-pill-in 180ms var(--ease-out);
+  }
+
+  @keyframes m3-pill-in {
+    from {
+      transform: scaleX(0.75);
+      opacity: 0.7;
+    }
+    to {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+  }
+
+  .mobile-bottom-item.active span:last-child {
+    color: var(--accent-text);
+  }
+
+  /* M3 Floating Action Button */
+  .mobile-fab {
+    right: 16px;
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 16px);
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    box-shadow: var(--shadow-fab);
+    transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out), background-color var(--transition-fast);
+  }
+
+  .mobile-fab:active {
+    transform: scale(0.92);
+  }
+
+  body.modal-open .mobile-fab {
+    opacity: 0;
+    transform: scale(0.86) translateY(16px);
+    pointer-events: none;
+  }
+
+  .mobile-more-tile,
+  .quick-add-tile,
+  .segmented-btn,
+  .study-tab-btn,
+  .study-mode-pill,
+  .tt-day-pill,
+  .home-habit-pill,
+  .home-week-cell,
+  .sheet-drag-handle {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .mobile-fab svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* M3 More Launcher Bottom Sheet Utilities */
+  .mobile-more-utilities {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .mobile-more-theme-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 14px;
+  }
+
+  .mobile-more-theme-pills {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--bg-surface);
+    padding: 3px;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .mobile-more-theme-btn {
+    min-height: 36px;
+    min-width: 40px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mobile-more-theme-btn.active {
+    background: var(--accent-primary);
+    color: var(--accent-contrast);
+  }
+
+  .mobile-more-account-btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: left;
+  }
+
+  .mobile-more-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  @media (max-width: 359px) {
+    .mobile-more-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .mobile-more-tile {
+    min-height: 74px;
+    padding: 10px 6px;
+    border-radius: 14px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. Surface & Contrast Fixes (Replace Undefined --bg-glass Tokens cleanly)
+     ------------------------------------------------------------------------ */
+  .card,
+  .goal-card,
+  .tt-year-card,
+  .kpi-card,
+  .record-row,
+  .filter-bar,
+  .note-editor-card,
+  .notes-sidebar-list {
+    background: var(--bg-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-xs);
+    border-radius: 16px;
+  }
+
+  .card-header {
+    padding: 14px 16px;
+  }
+
+  .card-body {
+    padding: 14px 16px;
+  }
+
+  /* Disable desktop 3D transform wobble on touch cards */
+  .kpi-card:hover,
+  .goal-card:hover,
+  .tt-year-card:hover,
+  .record-row:hover {
+    transform: none;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .kpi-card:active,
+  .record-row:active,
+  .goal-card:active,
+  .tt-year-card:active,
+  .home-stat-card:active,
+  .task-row:active,
+  .compact-row:active {
+    transform: scale(0.99);
+    background: var(--bg-surface-alt);
+  }
+
+  /* ------------------------------------------------------------------------
+     5. Universal Touch Targets (>= 44px) & Readable Typography
+     ------------------------------------------------------------------------ */
+  .btn,
+  .btn-sm,
+  .btn-xs,
+  .home-habit-pill,
+  .task-check-btn,
+  .task-row-actions .icon-btn {
+    min-height: 44px;
+  }
+
+  .task-check-btn,
+  .task-row-actions .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .home-item-link {
+    min-height: 44px;
+  }
+
+  .btn,
+  .btn-sm,
+  .btn-xs {
+    padding: 0 14px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  .task-row {
+    padding: 12px 10px 12px 14px;
+    align-items: flex-start;
+  }
+
+  .btn-link {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .segmented {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    padding: 4px;
+    gap: 4px;
+    border-radius: 14px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+
+  .segmented-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 13px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border-radius: 10px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea,
+  .input,
+  .form-control,
+  .form-select,
+  .form-textarea {
+    font-size: 16px;
+  }
+
+  .form-control,
+  .form-select,
+  .form-textarea {
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 12px;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Module Headers & Filter Toolbars
+     ------------------------------------------------------------------------ */
+  .module-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  /* Hide duplicate h2 because M3 Top App Bar already displays route title */
+  .module-title-block h2 {
+    display: none;
+  }
+
+  .module-title-block p {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    margin-top: 0;
+  }
+
+  .module-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .module-actions > .segmented {
+    width: 100%;
+  }
+
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .filter-search {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .filter-bar .form-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Record Rows (Tasks, Schedules, Events, Time Logs) */
+  .record-list {
+    gap: 10px;
+  }
+
+  .record-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .record-main {
+    width: 100%;
+    gap: 12px;
+  }
+
+  .record-title {
+    font-size: 15px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  .record-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    word-break: break-word;
+  }
+
+  .record-meta {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .record-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+    gap: 4px;
+  }
+
+  /* ------------------------------------------------------------------------
+     7. KPI Strip & Dashboard Mobile Grid
+     ------------------------------------------------------------------------ */
+  /* 2-Column M3 KPI Strip (No 4-col or 6-col squashing!) */
+  .kpi-grid,
+  .kpi-grid-3,
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+    gap: 6px;
+  }
+
+  .kpi-top {
+    font-size: 12px;
+    color: var(--text-secondary);
+    gap: 6px;
+  }
+
+  .kpi-value {
+    font-size: 1.5rem; /* 24px */
+    line-height: 1.15;
+  }
+
+  .kpi-sub {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-secondary);
+  }
+
+  /* 1-Column M3 Dashboard Feed */
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .dashboard-grid > [class*="col-span-"] {
+    grid-column: 1 / -1;
+  }
+
+  .timeline-item {
+    grid-template-columns: 60px 10px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .compact-row {
+    padding: 12px;
+  }
+
+  .compact-row-title {
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  /* ------------------------------------------------------------------------
+     8. Calendar & Planners (Daily, Weekly, Monthly, Yearly)
+     ------------------------------------------------------------------------ */
+  .calendar-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .calendar-nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .calendar-period-label {
+    min-width: 0;
+    flex: 1;
+    font-size: 15px;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .calendar-legend {
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .calendar-month-grid {
+    border-radius: 16px;
+  }
+
+  .calendar-weekday-head {
+    padding: 8px 2px;
+    font-size: 11px;
+  }
+
+  .calendar-cell {
+    min-height: 50px;
+    padding: 5px 2px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  /* Hide micro '+' hover add button inside month cells on mobile */
+  .calendar-cell .icon-btn {
+    display: none;
+  }
+
+  .calendar-cell .calendar-chip {
+    display: none;
+  }
+
+  .calendar-dot-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    min-height: 6px;
+  }
+
+  .calendar-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .calendar-dot.type-schedule { background: var(--accent-primary); }
+  .calendar-dot.type-event { background: var(--status-info); }
+  .calendar-dot.type-task { background: var(--status-warning); }
+
+  .calendar-week-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .calendar-day-col {
+    min-height: auto;
+  }
+
+  .tt-hour-row {
+    grid-template-columns: 62px minmax(0, 1fr);
+    min-height: 56px;
+  }
+
+  .tt-hour-label {
+    padding: 10px 6px;
+    font-size: 11px;
+  }
+
+  .tt-day-pills {
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .tt-day-pill {
+    min-height: 54px;
+    border-radius: 12px;
+  }
+
+  .tt-month-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .tt-year-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 359px) {
+    .tt-year-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     9. Analytics, Habits, Projects, Notes, Time Tracker, Excel, Settings
+     ------------------------------------------------------------------------ */
+  .analytics-grid,
+  .cards-grid,
+  .goals-grid,
+  .mapping-grid,
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .chart-canvas-wrap {
+    height: 220px;
+  }
+
+  .timer-hero-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 14px;
+    border-radius: 18px;
+  }
+
+  .timer-hero-info,
+  .timer-hero-title-wrap,
+  .timer-hero-cat-select,
+  .timer-hero-controls {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .timer-hero-controls {
+    align-items: stretch;
+  }
+
+  .habit-week-dots {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+
+  .habit-day-btn {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    flex: initial;
+  }
+
+  .notes-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+    gap: 12px;
+  }
+
+  .notes-sidebar-list {
+    max-height: none;
+  }
+
+  .note-editor-card {
+    padding: 14px;
+  }
+
+  .note-body-textarea {
+    min-height: 260px;
+    font-size: 16px;
+  }
+
+  /* Settings Horizontal Scrollable M3 Tab Strip + Stacked Rows */
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .settings-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: var(--radius-full);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .settings-nav-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-primary);
+  }
+
+  .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .settings-select,
+  .analytics-date-input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .accent-swatch-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .accent-swatch {
+    width: 44px;
+    height: 44px;
+  }
+
+  .excel-dropzone {
+    padding: 24px 16px;
+    border-radius: 16px;
+  }
+
+  /* ------------------------------------------------------------------------
+     10. Mobile Search Palette & Bottom Sheet Modals
+     ------------------------------------------------------------------------ */
+  .search-palette {
+    max-width: 100%;
+    height: 92dvh;
+    margin-top: 0;
+    align-self: flex-end;
+    border-radius: 20px 20px 0 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .search-palette-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .search-palette-results {
+    flex: 1;
+    max-height: none;
+  }
+
+  .search-result-item {
+    min-height: 48px;
+  }
+
+  .modal-dialog.modal-sheet,
+  .mobile-more-dialog {
+    border-radius: 24px 24px 0 0;
+    border-bottom: none;
+  }
+
+  .modal-body,
+  .notif-list,
+  .search-palette-results {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  /* Native Android Snackbar positioning above bottom bar & FAB */
+  .toast-container {
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 84px);
+    left: 12px;
+    right: 12px;
+  }
+
+  .toast {
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    min-width: 110px;
+  }
+
+  /* Notifications Sheet */
+  .notifications-panel {
+    left: 10px;
+    right: 10px;
+    max-height: 75dvh;
+    border-radius: 18px;
+  }
+
+  .notif-item {
+    min-height: 48px;
+  }
+}

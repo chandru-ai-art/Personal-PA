@@ -287,7 +287,7 @@ export async function renderTimeTrackerModule(container) {
     value: activeTimer?.title || '',
   });
   const activityCatSelect = buildSelect('timer-activity-cat', categories, activeTimer?.category || 'Study');
-  activityCatSelect.style.width = 'auto';
+  activityCatSelect.classList.add('timer-hero-cat-select');
 
   const linkChoices = [
     { value: '', label: 'Quick link to Schedule / Task (optional)' },
@@ -321,7 +321,7 @@ export async function renderTimeTrackerModule(container) {
   });
 
   const timerHero = el('section', { className: 'timer-hero-card' }, [
-    el('div', { style: 'flex:1;min-width:250px;display:grid;gap:10px;' }, [
+    el('div', { className: 'timer-hero-info' }, [
       el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;' }, [
         activeTimer
           ? el('span', { className: 'timer-live-pill' }, [
@@ -340,14 +340,14 @@ export async function renderTimeTrackerModule(container) {
             el('div', { style: 'font-size:var(--text-xs);color:var(--text-muted);', textContent: `Category: ${activeTimer.category}` }),
           ])
         : el('div', { style: 'display:grid;gap:8px;' }, [
-            el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [
-              el('div', { style: 'flex:1;min-width:200px;' }, [activityTitleInput]),
+            el('div', { className: 'timer-hero-inputs' }, [
+              el('div', { className: 'timer-hero-title-wrap' }, [activityTitleInput]),
               activityCatSelect,
             ]),
             linkSelect,
           ]),
     ]),
-    el('div', { style: 'display:flex;flex-direction:column;align-items:flex-end;gap:12px;' }, [
+    el('div', { className: 'timer-hero-controls' }, [
       readoutEl,
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' },
         activeTimer

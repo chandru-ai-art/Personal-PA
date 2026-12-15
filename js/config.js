@@ -8,9 +8,9 @@ export const APP_CONFIG = {
   APP_NAME: 'Personal PA',
   BRAND_TITLE: 'Aurora Productivity',
   APP_VERSION: '3.0.0',
-  SCHEMA_VERSION: 3,
+  SCHEMA_VERSION: 4,
   DB_NAME: 'personal_pa_db',
-  DB_VERSION: 3,
+  DB_VERSION: 4,
 
   // Public Google OAuth 2.0 Web Client ID (safe for static frontend; never store client secrets)
   GOOGLE_CLIENT_ID: '732062625399-t54pbjgo4b8rhajk7air0fsur562r1j3.apps.googleusercontent.com',

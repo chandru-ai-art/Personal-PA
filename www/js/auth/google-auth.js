@@ -216,48 +216,32 @@ class GoogleAuthService {
   }
 
   updateAuthUI() {
-    const sbAvatar = document.getElementById('sidebar-user-avatar');
-    const sbName = document.getElementById('sidebar-user-name');
-    const sbEmail = document.getElementById('sidebar-user-email');
-    const tbAvatar = document.getElementById('topbar-account-avatar');
-    const tbLabel = document.getElementById('topbar-account-label');
-
-    if (this.user?.email) {
-      const initials = (this.user.name || this.user.email).slice(0, 2).toUpperCase();
-      if (sbName) sbName.textContent = this.user.name || 'Google Account';
-      if (sbEmail) sbEmail.textContent = this.reconnectRequired ? `${this.user.email} (Reconnect)` : this.user.email;
-
-      if (sbAvatar) {
-        if (this.user.picture) {
-          const img = document.createElement('img');
-          img.src = this.user.picture;
-          img.alt = this.user.name || 'Profile';
-          sbAvatar.replaceChildren(img);
-        } else {
-          sbAvatar.textContent = initials;
+    import('../ui/avatars.js')
+      .then(({ syncProfileChrome }) => syncProfileChrome(this.user))
+      .then((res) => {
+        const sbEmail = document.getElementById('sidebar-user-email');
+        const tbLabel = document.getElementById('topbar-account-label');
+        if (this.user?.email) {
+          if (sbEmail) sbEmail.textContent = this.reconnectRequired ? `${this.user.email} (Reconnect)` : this.user.email;
+          if (tbLabel && this.reconnectRequired) tbLabel.textContent = 'Reconnect';
+        } else if (tbLabel && res?.profile?.displayName) {
+          tbLabel.textContent = res.profile.displayName;
         }
-      }
-      if (tbAvatar) {
-        if (this.user.picture) {
-          const img = document.createElement('img');
-          img.src = this.user.picture;
-          img.alt = this.user.name || 'Profile';
-          tbAvatar.replaceChildren(img);
+      })
+      .catch(() => {
+        const sbName = document.getElementById('sidebar-user-name');
+        const sbEmail = document.getElementById('sidebar-user-email');
+        const tbLabel = document.getElementById('topbar-account-label');
+        if (this.user?.email) {
+          if (sbName) sbName.textContent = this.user.name || 'Google Account';
+          if (sbEmail) sbEmail.textContent = this.reconnectRequired ? `${this.user.email} (Reconnect)` : this.user.email;
+          if (tbLabel) tbLabel.textContent = this.isSignedIn() ? (this.user.name?.split(' ')[0] || 'Connected') : 'Reconnect';
         } else {
-          tbAvatar.textContent = initials;
+          if (sbName) sbName.textContent = 'Local Workspace';
+          if (sbEmail) sbEmail.textContent = 'Not signed in';
+          if (tbLabel) tbLabel.textContent = 'Profile';
         }
-      }
-      if (tbLabel) {
-        tbLabel.textContent = this.isSignedIn()
-          ? (this.user.name?.split(' ')[0] || 'Connected')
-          : 'Reconnect';
-      }
-    } else {
-      if (sbName) sbName.textContent = 'Local Workspace';
-      if (sbEmail) sbEmail.textContent = 'Not signed in';
-      if (sbAvatar) sbAvatar.textContent = 'PA';
-      if (tbLabel) tbLabel.textContent = 'Sign In';
-    }
+      });
   }
 }
 

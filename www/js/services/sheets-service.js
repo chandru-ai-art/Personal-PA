@@ -204,6 +204,42 @@ export function recordToRow(collection, rec) {
         String(rec.schemaVersion ?? APP_CONFIG.SCHEMA_VERSION),
         String(rec.recordCount ?? 0), rec.status || 'synced', createdAt, updatedAt, deletedAt,
       ];
+    case COLLECTIONS.STUDY_SUBJECTS:
+      return [
+        rec.id, rec.title || '', rec.color || '#6366F1',
+        String(rec.targetHoursPerWeek ?? 5), rec.priority || 'medium',
+        rec.status || 'Active', rec.description || '', createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.STUDY_TOPICS:
+      return [
+        rec.id, rec.subjectId || '', rec.title || '',
+        String(rec.estimatedMinutes ?? 60), String(rec.completedMinutes ?? 0),
+        rec.masteryLevel || 'Not Started', rec.status || 'active',
+        rec.description || '', createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.STUDY_SESSIONS:
+      return [
+        rec.id, rec.title || '', rec.subjectId || '', rec.topicId || '',
+        rec.mode || 'manual', rec.date || '', rec.startTime || '', rec.endTime || '',
+        String(rec.durationSeconds ?? 0), String(rec.plannedSeconds ?? 0),
+        String(rec.breaksTaken ?? 0), rec.notes || '', rec.status || 'completed',
+        createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.STUDY_GOALS:
+      return [
+        rec.id, rec.title || '', rec.subjectId || '', rec.period || 'daily',
+        String(rec.targetMinutes ?? 60), String(rec.currentMinutes ?? 0),
+        String(rec.streakDays ?? 0), rec.status || 'Active',
+        rec.description || '', createdAt, updatedAt, deletedAt,
+      ];
+    case COLLECTIONS.STUDY_ACTIVITY_LOGS:
+      return [
+        rec.id, rec.source || 'web', rec.domain || '', rec.urlOrVideoId || '',
+        rec.title || '', rec.channelOrCategory || '', rec.subjectId || '',
+        rec.date || '', rec.startTime || '', String(rec.durationSeconds ?? 0),
+        toBoolStr(rec.productive !== false), rec.status || 'logged',
+        createdAt, updatedAt, deletedAt,
+      ];
     default:
       return [rec.id, rec.title || '', createdAt, updatedAt, deletedAt];
   }
@@ -403,6 +439,75 @@ export function rowToRecord(collection, row = []) {
         recordCount: Number(c(5, '0')) || 0,
         status: c(6, 'synced'),
         ...base(7, 8, 9),
+      };
+    case COLLECTIONS.STUDY_SUBJECTS:
+      return {
+        id,
+        title: c(1),
+        color: c(2, '#6366F1'),
+        targetHoursPerWeek: Number(c(3, '5')) || 5,
+        priority: c(4, 'medium'),
+        status: c(5, 'Active'),
+        description: c(6),
+        ...base(7, 8, 9),
+      };
+    case COLLECTIONS.STUDY_TOPICS:
+      return {
+        id,
+        subjectId: c(1),
+        title: c(2),
+        estimatedMinutes: Number(c(3, '60')) || 60,
+        completedMinutes: Number(c(4, '0')) || 0,
+        masteryLevel: c(5, 'Not Started'),
+        status: c(6, 'active'),
+        description: c(7),
+        ...base(8, 9, 10),
+      };
+    case COLLECTIONS.STUDY_SESSIONS:
+      return {
+        id,
+        title: c(1),
+        subjectId: c(2),
+        topicId: c(3),
+        mode: c(4, 'manual'),
+        date: c(5),
+        startTime: c(6),
+        endTime: c(7),
+        durationSeconds: Number(c(8, '0')) || 0,
+        plannedSeconds: Number(c(9, '0')) || 0,
+        breaksTaken: Number(c(10, '0')) || 0,
+        notes: c(11),
+        status: c(12, 'completed'),
+        ...base(13, 14, 15),
+      };
+    case COLLECTIONS.STUDY_GOALS:
+      return {
+        id,
+        title: c(1),
+        subjectId: c(2),
+        period: c(3, 'daily'),
+        targetMinutes: Number(c(4, '60')) || 60,
+        currentMinutes: Number(c(5, '0')) || 0,
+        streakDays: Number(c(6, '0')) || 0,
+        status: c(7, 'Active'),
+        description: c(8),
+        ...base(9, 10, 11),
+      };
+    case COLLECTIONS.STUDY_ACTIVITY_LOGS:
+      return {
+        id,
+        source: c(1, 'web'),
+        domain: c(2),
+        urlOrVideoId: c(3),
+        title: c(4),
+        channelOrCategory: c(5),
+        subjectId: c(6),
+        date: c(7),
+        startTime: c(8),
+        durationSeconds: Number(c(9, '0')) || 0,
+        productive: c(10, 'true') !== 'false',
+        status: c(11, 'logged'),
+        ...base(12, 13, 14),
       };
     default:
       return null;

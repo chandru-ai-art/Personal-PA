@@ -33,12 +33,11 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-xs);
 }
 
 .filter-search {
@@ -80,18 +79,17 @@
   gap: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-xs);
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.record-row:hover {
-  border-color: var(--border-default);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
+@media (hover: hover) and (pointer: fine) {
+  .record-row:hover {
+    border-color: var(--border-default);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 .record-row.is-overdue {
@@ -149,6 +147,157 @@
   flex-shrink: 0;
 }
 
+/* Reminders-Inspired Tasks */
+.task-quick-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-4);
+  box-shadow: var(--shadow-xs);
+}
+
+.task-quick-add .form-control {
+  border: none;
+  background: transparent;
+  padding-left: var(--space-2);
+  min-height: 40px;
+}
+
+.task-quick-add .form-control:focus {
+  box-shadow: none;
+}
+
+.task-group-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.task-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: transform 140ms var(--ease-out), border-color var(--transition-fast), background-color var(--transition-fast);
+  touch-action: pan-y;
+}
+
+.task-row.is-overdue {
+  border-left: 3px solid var(--status-danger);
+}
+
+.task-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.task-check-btn {
+  width: 36px;
+  height: 36px;
+  margin: -4px 0 0 -6px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+.task-check-ring {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.task-check-btn.is-done .task-check-ring {
+  background: var(--status-success-solid);
+  border-color: var(--status-success-solid);
+  color: var(--status-contrast);
+}
+
+.task-priority-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.task-priority-dot.prio-urgent { background: var(--status-danger); }
+.task-priority-dot.prio-high { background: var(--status-warning); }
+.task-priority-dot.prio-medium { background: var(--accent-primary); }
+.task-priority-dot.prio-low { background: var(--text-disabled); }
+
+.task-title-btn {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  padding: 0;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.task-title-btn.completed {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.task-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 3px;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
+.task-due-tag.overdue {
+  color: var(--status-danger-text);
+  font-weight: 600;
+}
+
+.task-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.task-star-btn.is-important {
+  color: var(--status-warning);
+}
+
 /* Projects Grid */
 .cards-grid {
   display: grid;
@@ -161,6 +310,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+.project-title-btn {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-primary);
+  text-align: left;
+  padding: 0;
+  min-height: 36px;
+}
+
+.project-title-btn:hover {
+  color: var(--accent-text);
 }
 
 .project-card-foot {
@@ -209,7 +371,7 @@
 
 .note-list-item.active {
   background: var(--accent-soft);
-  border-color: rgba(79, 70, 229, 0.25);
+  border-color: var(--accent-border);
 }
 
 .note-editor-card {
@@ -219,7 +381,46 @@
   padding: var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.note-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.note-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.note-editor-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.note-meta-select {
+  width: auto;
+  min-width: 140px;
+}
+
+.note-tags-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.note-save-status {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
 }
 
 .note-title-input {
@@ -227,7 +428,7 @@
   font-weight: 700;
   border: none;
   background: transparent;
-  padding: 0;
+  padding: var(--space-1) 0;
   width: 100%;
   color: var(--text-primary);
 }
@@ -238,7 +439,7 @@
 
 .note-body-textarea {
   flex: 1;
-  min-height: 320px;
+  min-height: 340px;
   border: none;
   background: transparent;
   resize: vertical;
@@ -354,6 +555,11 @@
 
 .settings-row:last-child {
   border-bottom: none;
+}
+
+.settings-select {
+  width: auto;
+  min-width: 170px;
 }
 
 .accent-swatch-row {
@@ -507,8 +713,9 @@
 
 /* Time Tracker */
 .timer-hero-card {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(56, 189, 248, 0.08) 55%, var(--bg-surface) 100%);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-primary);
   border-radius: var(--radius-xl);
   padding: var(--space-6);
   display: flex;
@@ -520,11 +727,43 @@
   box-shadow: var(--shadow-sm);
 }
 
+.timer-hero-info {
+  flex: 1 1 260px;
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.timer-hero-inputs {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.timer-hero-title-wrap {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.timer-hero-cat-select {
+  width: auto;
+  min-width: 130px;
+}
+
+.timer-hero-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
 .timer-clock-readout {
   font-family: var(--font-mono);
   font-size: clamp(2rem, 4vw, 2.75rem);
   font-weight: 700;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   line-height: 1.1;
 }
@@ -557,23 +796,22 @@
 }
 
 .goal-card {
-  background: var(--bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--glass-highlight);
-  transition: transform var(--transition-3d), border-color var(--transition-fast), box-shadow var(--transition-3d);
+  box-shadow: var(--shadow-xs);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.goal-card:hover {
-  border-color: var(--accent-primary);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) and (pointer: fine) {
+  .goal-card:hover {
+    border-color: var(--accent-primary);
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 /* Recurrence Day Chips */
@@ -636,16 +874,28 @@
   display: none;
 }
 
-@media (max-width: 899px) {
-  .notes-layout.has-selection .notes-sidebar {
+@media (max-width: 767px) {
+  .notes-mobile-editing .module-header,
+  .notes-mobile-editing .notes-filter-bar {
     display: none;
   }
 
-  .notes-layout:not(.has-selection) .notes-editor-pane {
+  .notes-layout.has-selection .notes-sidebar-list {
+    display: none;
+  }
+
+  .notes-layout:not(.has-selection) .note-editor-card {
     display: none;
   }
 
   .notes-mobile-back {
     display: inline-flex;
+  }
+
+  .note-meta-select,
+  .note-tags-input {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 100%;
   }
 }

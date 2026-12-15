@@ -15,6 +15,21 @@ function getFocusableElements(container) {
   ).filter((node) => node.offsetParent !== null || node === document.activeElement);
 }
 
+function inferModalVariant({ size, variant, content, footerButtons }) {
+  if (['compact', 'sheet', 'fullscreen'].includes(variant)) return variant;
+  if (size === 'sm') return 'compact';
+  if (content && typeof content.querySelector === 'function') {
+    const isFormEl = content.tagName === 'FORM' || Boolean(content.querySelector('form'));
+    const fieldCount = content.querySelectorAll('input:not([type="hidden"]), select, textarea').length;
+    if (isFormEl || fieldCount >= 2) return 'fullscreen';
+  }
+  if (size === 'lg') return 'fullscreen';
+  if (footerButtons.length > 0 && content?.querySelector?.('.form-group, .form-stack')) {
+    return 'fullscreen';
+  }
+  return 'sheet';
+}
+
 export function closeDialog() {
   const root = document.getElementById('modal-root');
   if (!root) return;
@@ -23,7 +38,9 @@ export function closeDialog() {
     activeCleanup = null;
   }
   root.replaceChildren();
+  root.classList.remove('variant-compact', 'variant-sheet', 'variant-fullscreen');
   root.hidden = true;
+  document.body.classList.remove('modal-open');
   document.body.style.overflow = '';
   const shell = document.getElementById('app-shell');
   if (shell) shell.inert = false;
@@ -33,14 +50,17 @@ export function closeDialog() {
   lastFocusedElement = null;
 }
 
-export function openModal({ title, content, footerButtons = [], size = 'md', dismissible = true, onClose = null }) {
+export function openModal({ title, content, footerButtons = [], size = 'md', variant = 'auto', dismissible = true, onClose = null }) {
   const prevFocus = document.activeElement;
   closeDialog();
   lastFocusedElement = prevFocus;
   const root = document.getElementById('modal-root');
   if (!root) return;
 
-  const dragHandle = dismissible ? el('div', { className: 'sheet-drag-handle', 'aria-hidden': 'true' }) : null;
+  const resolvedVariant = inferModalVariant({ size, variant, content, footerButtons });
+  const dragHandle = dismissible && resolvedVariant === 'sheet'
+    ? el('div', { className: 'sheet-drag-handle', 'aria-hidden': 'true' })
+    : null;
 
   const closeBtn = dismissible
     ? el('button', {
@@ -54,8 +74,10 @@ export function openModal({ title, content, footerButtons = [], size = 'md', dis
       }, createIcon('x', 16))
     : null;
 
+  root.classList.add(`variant-${resolvedVariant}`);
+
   const dialog = el('div', {
-    className: `modal-dialog ${size === 'lg' ? 'modal-lg' : ''}`,
+    className: `modal-dialog modal-${resolvedVariant} ${size === 'lg' ? 'modal-lg' : ''}`.trim(),
     role: 'dialog',
     'aria-modal': 'true',
     'aria-label': title || 'Dialog',
@@ -152,6 +174,7 @@ export function openModal({ title, content, footerButtons = [], size = 'md', dis
 
   const shell = document.getElementById('app-shell');
   if (shell) shell.inert = true;
+  document.body.classList.add('modal-open');
   document.body.style.overflow = 'hidden';
 
   root.replaceChildren(dialog);
@@ -185,6 +208,8 @@ export function confirmDialog({
 
     openModal({
       title,
+      variant: 'compact',
+      size: 'sm',
       content: body,
       onClose: () => finish(false),
       footerButtons: [

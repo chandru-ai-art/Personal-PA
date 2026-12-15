@@ -100,8 +100,8 @@ export function renderBarChart(container, { labels = [], values = [], color = 'v
   for (let i = 0; i <= 4; i++) {
     const y = padT + (plotH * i) / 4;
     const tickVal = Math.round(maxVal * (1 - i / 4));
-    svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: width - padR, y2: y, stroke: 'var(--border-subtle)', 'stroke-width': 1 }));
-    svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 10 }, tickVal));
+    svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: width - padR, y2: y, stroke: 'var(--chart-grid)', 'stroke-width': 1 }));
+    svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--chart-axis)', 'font-size': 10 }, tickVal));
   }
 
   const slotW = plotW / labels.length;
@@ -133,7 +133,7 @@ export function renderBarChart(container, { labels = [], values = [], color = 'v
             x: x + barW / 2,
             y: height - 10,
             'text-anchor': 'middle',
-            fill: 'var(--text-muted)',
+            fill: 'var(--chart-axis)',
             'font-size': 10,
           },
           lbl
@@ -176,8 +176,8 @@ export function renderLineChart(container, { labels = [], values = [], color = '
   for (let i = 0; i <= 4; i++) {
     const y = padT + (plotH * i) / 4;
     const tickVal = Math.round(maxVal * (1 - i / 4));
-    svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: width - padR, y2: y, stroke: 'var(--border-subtle)', 'stroke-width': 1 }));
-    svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-size': 10 }, tickVal));
+    svg.appendChild(svgEl('line', { x1: padL, y1: y, x2: width - padR, y2: y, stroke: 'var(--chart-grid)', 'stroke-width': 1 }));
+    svg.appendChild(svgEl('text', { x: padL - 6, y: y + 4, 'text-anchor': 'end', fill: 'var(--chart-axis)', 'font-size': 10 }, tickVal));
   }
 
   const pts = values.map((val, idx) => {
@@ -200,7 +200,7 @@ export function renderLineChart(container, { labels = [], values = [], color = '
 
     if (labels.length <= 12 || idx % Math.ceil(labels.length / 8) === 0) {
       svg.appendChild(
-        svgEl('text', { x: p.x, y: height - 10, 'text-anchor': 'middle', fill: 'var(--text-muted)', 'font-size': 10 }, p.label)
+        svgEl('text', { x: p.x, y: height - 10, 'text-anchor': 'middle', fill: 'var(--chart-axis)', 'font-size': 10 }, p.label)
       );
     }
   });
@@ -216,7 +216,16 @@ export function renderDonutChart(container, segments = []) {
     return;
   }
 
-  const palette = ['#6366F1', '#22D3EE', '#A78BFA', '#34D399', '#FBBF24', '#FB7185', '#0891B2', '#64748B'];
+  const palette = [
+    'var(--chart-indigo)',
+    'var(--chart-sky)',
+    'var(--chart-violet)',
+    'var(--chart-emerald)',
+    'var(--chart-amber)',
+    'var(--chart-rose)',
+    'var(--status-info)',
+    'var(--chart-slate)',
+  ];
   const size = 170;
   const r = 62;
   const cx = size / 2;

@@ -9,6 +9,7 @@ import { createIcon } from '../ui/icons.js';
 import { buildSelect, emptyState, formField } from '../ui/components.js';
 import { closeDialog, confirmDialog, openModal } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
+import { triggerHaptic } from '../platform/native-bridge.js';
 
 const state = {
   view: 'all', // all | my-day | today | upcoming | overdue | completed | important
@@ -17,8 +18,48 @@ const state = {
   priority: 'all',
   sort: 'due', // due | priority | created
   limit: 60,
+  selectionMode: false,
   selectedIds: new Set(),
 };
+
+function attachTaskSwipe(row, todo, onToggle) {
+  let startX = 0;
+  let startY = 0;
+  let deltaX = 0;
+  let swiping = false;
+
+  row.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || e.target.closest('button, input, a')) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    deltaX = 0;
+    swiping = false;
+  }, { passive: true });
+
+  row.addEventListener('touchmove', (e) => {
+    if (!startX || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (!swiping && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      swiping = true;
+    }
+    if (swiping) {
+      deltaX = Math.max(-96, Math.min(96, dx));
+      row.style.transform = `translateX(${deltaX}px)`;
+    }
+  }, { passive: true });
+
+  row.addEventListener('touchend', async () => {
+    if (!startX) return;
+    startX = 0;
+    row.style.transform = '';
+    if (swiping && Math.abs(deltaX) >= 64) {
+      await onToggle(todo);
+    }
+    swiping = false;
+    deltaX = 0;
+  });
+}
 
 export async function openTodoModal(existing = null, { defaultDate = '', defaultProjectId = '', defaultMyDay = false, onSaved = null } = {}) {
   const projects = await storage.getAll(COLLECTIONS.PROJECTS);
@@ -267,98 +308,187 @@ export async function renderTodosModule(container) {
     : null;
 
   const listEl = el('div', { className: 'record-list' });
+
+  const handleToggleWithUndo = async (todo) => {
+    const updated = await toggleTodoComplete(todo);
+    triggerHaptic('LIGHT');
+    showToast({
+      title: updated?.status === 'completed' ? 'Task completed' : 'Task reopened',
+      message: todo.title,
+      type: updated?.status === 'completed' ? 'success' : 'info',
+      actionLabel: 'Undo',
+      onAction: async () => {
+        await toggleTodoComplete(updated || { ...todo, status: 'completed' });
+        rerender();
+      },
+    });
+    rerender();
+  };
+
+  const renderTaskRow = (t) => {
+    const isDone = t.status === 'completed';
+    const isOverdue = Boolean(t.dueDate && t.dueDate < today && !isDone);
+    const proj = t.projectId ? projectMap.get(t.projectId) : null;
+
+    const selectBox = state.selectionMode
+      ? el('input', {
+          type: 'checkbox',
+          className: 'ppa-checkbox',
+          'aria-label': `Select ${t.title}`,
+          checked: state.selectedIds.has(t.id),
+          onChange: (e) => {
+            if (e.target.checked) state.selectedIds.add(t.id);
+            else state.selectedIds.delete(t.id);
+            rerender();
+          },
+        })
+      : null;
+
+    const checkBtn = el('button', {
+      type: 'button',
+      className: `task-check-btn ${isDone ? 'is-done' : ''}`,
+      'aria-label': isDone ? `Reopen "${t.title}"` : `Complete "${t.title}"`,
+      'aria-pressed': String(isDone),
+      onClick: () => handleToggleWithUndo(t),
+    }, [
+      el('span', { className: 'task-check-ring' }, isDone ? createIcon('check', 13) : null),
+    ]);
+
+    const dueLabel = t.dueDate
+      ? `${t.dueDate === today ? 'Today' : formatDateDisplay(t.dueDate, prefs.dateFormat)}${t.dueTime ? ` · ${formatTimeDisplay(t.dueTime, prefs.timeFormat)}` : ''}`
+      : '';
+
+    const metaParts = [
+      t.priority ? el('span', { className: `task-priority-dot prio-${t.priority}`, title: `${t.priority} priority` }) : null,
+      dueLabel ? el('span', { className: `task-due-tag ${isOverdue ? 'overdue' : ''}`, textContent: isOverdue ? `Overdue · ${dueLabel}` : dueLabel }) : null,
+      el('span', { textContent: t.category }),
+      proj ? el('span', { textContent: `• ${proj.title}` }) : null,
+      t.myDay ? el('span', { textContent: '• My Day' }) : null,
+    ].filter(Boolean);
+
+    const row = el('div', { className: `task-row ${isOverdue ? 'is-overdue' : ''}` }, [
+      el('div', { className: 'task-row-main' }, [
+        selectBox,
+        checkBtn,
+        el('div', { className: 'record-content' }, [
+          el('button', {
+            type: 'button',
+            className: `task-title-btn ${isDone ? 'completed' : ''}`,
+            textContent: t.title,
+            onClick: () => openTodoModal(t, { onSaved: rerender }),
+          }),
+          t.description ? el('div', { className: 'record-desc', textContent: t.description }) : null,
+          el('div', { className: 'task-meta-line' }, metaParts),
+        ]),
+      ]),
+      el('div', { className: 'task-row-actions' }, [
+        el('button', {
+          className: `icon-btn task-star-btn ${t.important ? 'is-important' : ''}`,
+          type: 'button',
+          title: t.important ? 'Remove Important' : 'Mark Important',
+          'aria-label': t.important ? `Unmark "${t.title}" as important` : `Mark "${t.title}" as important`,
+          'aria-pressed': String(Boolean(t.important)),
+          onClick: async () => {
+            await storage.update(COLLECTIONS.TODOS, t.id, { important: !t.important });
+            rerender();
+          },
+        }, createIcon('star', 15)),
+        el('button', {
+          className: 'icon-btn',
+          type: 'button',
+          title: 'Edit task',
+          'aria-label': `Edit "${t.title}"`,
+          onClick: () => openTodoModal(t, { onSaved: rerender }),
+        }, createIcon('edit', 15)),
+        el('button', {
+          className: 'icon-btn',
+          type: 'button',
+          title: 'Delete task',
+          'aria-label': `Delete "${t.title}"`,
+          onClick: async () => {
+            const ok = await confirmDialog({
+              title: 'Delete Task',
+              message: `Delete task "${t.title}"?`,
+              confirmLabel: 'Delete',
+              danger: true,
+            });
+            if (ok) {
+              await storage.remove(COLLECTIONS.TODOS, t.id);
+              state.selectedIds.delete(t.id);
+              showToast({ title: 'Task deleted', type: 'info' });
+              rerender();
+            }
+          },
+        }, createIcon('trash', 15)),
+      ]),
+    ]);
+
+    attachTaskSwipe(row, t, handleToggleWithUndo);
+    return row;
+  };
+
   if (filtered.length === 0) {
     listEl.appendChild(
       emptyState({
         icon: 'checkSquare',
         title: 'No tasks in this view',
-        description: 'Add a task with due dates, priorities, and optional project linking.',
+        description: 'Add a task above or open full options with due dates, priorities, and project links.',
         actionLabel: 'Add Task',
         onAction: () => openTodoModal(null, { onSaved: rerender }),
       })
     );
   } else {
     const visible = filtered.slice(0, state.limit);
-    for (const t of visible) {
-      const isDone = t.status === 'completed';
-      const isOverdue = Boolean(t.dueDate && t.dueDate < today && !isDone);
-      const proj = t.projectId ? projectMap.get(t.projectId) : null;
+    const shouldGroupBySchedule = state.view === 'all' && state.sort === 'due';
 
-      const selectBox = el('input', {
-        type: 'checkbox',
-        className: 'ppa-checkbox',
-        title: 'Select for bulk action',
-        checked: state.selectedIds.has(t.id),
-        onChange: (e) => {
-          if (e.target.checked) state.selectedIds.add(t.id);
-          else state.selectedIds.delete(t.id);
-          rerender();
-        },
-      });
-
-      const completeBtn = el('button', {
-        className: `btn btn-xs ${isDone ? 'btn-secondary' : 'btn-ghost'}`,
-        type: 'button',
-        title: isDone ? 'Reopen task' : 'Complete task',
-        onClick: async () => {
-          await toggleTodoComplete(t);
-          rerender();
-        },
-      }, [createIcon('check', 14), isDone ? 'Reopen' : 'Complete']);
-
-      listEl.appendChild(
-        el('div', { className: `record-row ${isOverdue ? 'is-overdue' : ''}` }, [
-          el('div', { className: 'record-main' }, [
-            selectBox,
-            el('div', { className: 'record-content' }, [
-              el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-                el('span', { className: `record-title ${isDone ? 'completed' : ''}`, textContent: t.title }),
-                el('span', { className: `badge ${priorityBadgeClass(t.priority)}`, textContent: t.priority }),
-                el('span', { className: 'badge badge-neutral', textContent: t.category }),
-                t.important ? el('span', { className: 'badge badge-warning', textContent: 'Important' }) : null,
-                isOverdue ? el('span', { className: 'badge badge-danger', textContent: 'Overdue' }) : null,
-                proj ? el('span', { className: 'badge badge-accent', textContent: proj.title }) : null,
-              ]),
-              t.description ? el('div', { className: 'record-desc', textContent: t.description }) : null,
-              el('div', { className: 'record-meta' }, [
-                t.dueDate
-                  ? el('span', { textContent: `Due: ${formatDateDisplay(t.dueDate, prefs.dateFormat)}${t.dueTime ? ` ${formatTimeDisplay(t.dueTime, prefs.timeFormat)}` : ''}` })
-                  : el('span', { textContent: 'No due date' }),
-                t.myDay ? el('span', { textContent: '• In My Day' }) : null,
-              ]),
+    if (shouldGroupBySchedule) {
+      const buckets = [
+        { label: 'Overdue', items: [] },
+        { label: 'Today', items: [] },
+        { label: 'Upcoming', items: [] },
+        { label: 'Someday', items: [] },
+        { label: 'Completed', items: [] },
+      ];
+      for (const t of visible) {
+        if (t.status === 'completed') buckets[4].items.push(t);
+        else if (t.dueDate && t.dueDate < today) buckets[0].items.push(t);
+        else if (t.dueDate === today || t.myDay) buckets[1].items.push(t);
+        else if (t.dueDate && t.dueDate > today) buckets[2].items.push(t);
+        else buckets[3].items.push(t);
+      }
+      for (const b of buckets) {
+        if (b.items.length === 0) continue;
+        listEl.appendChild(
+          el('div', { className: 'task-group-section' }, [
+            el('div', { className: 'task-group-header' }, [
+              el('span', { textContent: b.label }),
+              el('span', { textContent: String(b.items.length) }),
             ]),
-          ]),
-          el('div', { className: 'record-actions' }, [
-            completeBtn,
-            el('button', {
-              className: 'icon-btn',
-              type: 'button',
-              title: 'Edit task',
-              onClick: () => openTodoModal(t, { onSaved: rerender }),
-            }, createIcon('edit', 15)),
-            el('button', {
-              className: 'icon-btn',
-              type: 'button',
-              title: 'Delete task',
-              onClick: async () => {
-                const ok = await confirmDialog({
-                  title: 'Delete Task',
-                  message: `Delete task "${t.title}"?`,
-                  confirmLabel: 'Delete',
-                  danger: true,
-                });
-                if (ok) {
-                  await storage.remove(COLLECTIONS.TODOS, t.id);
-                  state.selectedIds.delete(t.id);
-                  showToast({ title: 'Task deleted', type: 'info' });
-                  rerender();
-                }
-              },
-            }, createIcon('trash', 15)),
-          ]),
-        ])
-      );
+            ...b.items.map(renderTaskRow),
+          ])
+        );
+      }
+    } else {
+      const activeItems = visible.filter((t) => t.status !== 'completed');
+      const doneItems = visible.filter((t) => t.status === 'completed');
+      if (activeItems.length && doneItems.length && state.view !== 'completed') {
+        listEl.appendChild(
+          el('div', { className: 'task-group-section' }, [
+            el('div', { className: 'task-group-header' }, [el('span', { textContent: 'Active' }), el('span', { textContent: String(activeItems.length) })]),
+            ...activeItems.map(renderTaskRow),
+          ])
+        );
+        listEl.appendChild(
+          el('div', { className: 'task-group-section' }, [
+            el('div', { className: 'task-group-header' }, [el('span', { textContent: 'Completed' }), el('span', { textContent: String(doneItems.length) })]),
+            ...doneItems.map(renderTaskRow),
+          ])
+        );
+      } else {
+        for (const t of visible) listEl.appendChild(renderTaskRow(t));
+      }
     }
+
     if (filtered.length > visible.length) {
       listEl.appendChild(
         el('div', { style: 'display:flex;justify-content:center;padding:12px;' }, [
@@ -376,6 +506,37 @@ export async function renderTodosModule(container) {
     }
   }
 
+  const quickTitleInput = el('input', {
+    className: 'form-control',
+    type: 'text',
+    placeholder: 'Quick add a task (press Enter)...',
+    'aria-label': 'Quick add task title',
+  });
+
+  const quickAddForm = el('form', {
+    className: 'task-quick-add',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const title = quickTitleInput.value.trim();
+      if (!title) return;
+      await storage.create(COLLECTIONS.TODOS, {
+        title,
+        priority: 'medium',
+        category: state.category !== 'all' ? state.category : 'Personal',
+        dueDate: (state.view === 'today' || state.view === 'my-day') ? today : '',
+        myDay: state.view === 'my-day',
+        important: state.view === 'important',
+        status: 'pending',
+      });
+      showToast({ title: 'Task added', message: title, type: 'success' });
+      rerender();
+    },
+  }, [
+    createIcon('plus', 16),
+    quickTitleInput,
+    el('button', { className: 'btn btn-primary btn-xs', type: 'submit', textContent: 'Add' }),
+  ]);
+
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
       el('div', { className: 'module-title-block' }, [
@@ -383,6 +544,16 @@ export async function renderTodosModule(container) {
         el('p', { textContent: `${completedCount} of ${todos.length} completed (${pct}%)` }),
       ]),
       el('div', { className: 'module-actions' }, [
+        el('button', {
+          className: `btn btn-sm ${state.selectionMode ? 'btn-secondary' : 'btn-ghost'}`,
+          type: 'button',
+          textContent: state.selectionMode ? 'Done Selecting' : 'Select',
+          onClick: () => {
+            state.selectionMode = !state.selectionMode;
+            if (!state.selectionMode) state.selectedIds.clear();
+            rerender();
+          },
+        }),
         el('button', {
           className: 'btn btn-primary btn-sm',
           type: 'button',
@@ -396,6 +567,7 @@ export async function renderTodosModule(container) {
       ]),
     ]),
     el('div', { style: 'margin-bottom:14px;' }, [viewTabs]),
+    quickAddForm,
     el('div', { className: 'filter-bar' }, [
       el('div', { className: 'filter-search' }, [
         el('span', { className: 'filter-search-icon' }, createIcon('search', 15)),
@@ -405,7 +577,7 @@ export async function renderTodosModule(container) {
       prioSelect,
       sortSelect,
     ]),
-    bulkBar,
+    ...(bulkBar ? [bulkBar] : []),
     listEl
   );
 }

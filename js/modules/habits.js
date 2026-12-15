@@ -429,9 +429,9 @@ export async function renderHabitsModule(container, params = {}) {
                 el('span', { className: 'badge badge-neutral', textContent: `${h.frequency} (${weekDoneCount}/${target} wk)` }),
               ]),
               h.description ? el('div', { className: 'record-desc', textContent: h.description }) : null,
-              el('div', { style: 'margin-top:10px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;' }, [
+              el('div', { style: 'margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
                 weekDots,
-                el('div', { style: 'flex:1;min-width:120px;max-width:200px;' }, [
+                el('div', { style: 'flex:1 1 120px;min-width:0;' }, [
                   el('div', { className: 'progress-track' }, [
                     el('div', { className: 'progress-fill', style: `width:${weekPct}%;` }),
                   ]),
@@ -515,7 +515,6 @@ export async function renderHabitsModule(container, params = {}) {
         }, [createIcon('target', 14), 'New Goal']),
       ]),
     ]),
-    goalsSection,
-    habitsSection
+    ...[goalsSection, habitsSection].filter(Boolean)
   );
 }

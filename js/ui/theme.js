@@ -10,7 +10,9 @@ class ThemeManager {
   constructor() {
     this.preference = this.getStoredTheme();
     this.accent = this.getStoredAccent();
-    this.mediaQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    this.mediaQuery = typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
   }
 
   getStoredTheme() {
@@ -24,9 +26,9 @@ class ThemeManager {
 
   getStoredAccent() {
     try {
-      return localStorage.getItem(ACCENT_KEY) || 'teal';
+      return localStorage.getItem(ACCENT_KEY) || 'indigo';
     } catch {
-      return 'teal';
+      return 'indigo';
     }
   }
 
@@ -42,9 +44,12 @@ class ThemeManager {
     const resolved = this.resolveTheme(this.preference);
     document.documentElement.setAttribute('data-theme', resolved);
     document.documentElement.setAttribute('data-theme-pref', this.preference);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', resolved === 'dark' ? '#0C0F14' : '#F6F7F9');
+    document.querySelectorAll('meta[name="theme-color"]').forEach((metaTheme) => {
+      metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#F6F7FB');
+    });
+    const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (appleStatus) {
+      appleStatus.setAttribute('content', resolved === 'dark' ? 'black-translucent' : 'default');
     }
     try {
       localStorage.setItem(THEME_KEY, this.preference);
@@ -56,7 +61,7 @@ class ThemeManager {
   }
 
   applyAccent(accent = this.accent) {
-    this.accent = accent || 'teal';
+    this.accent = accent || 'indigo';
     document.documentElement.setAttribute('data-accent', this.accent);
     try {
       localStorage.setItem(ACCENT_KEY, this.accent);

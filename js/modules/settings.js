@@ -247,7 +247,7 @@ export async function renderSettingsModule(container, params = {}) {
       { value: 'dark', label: 'Dark Mode' },
       { value: 'system', label: 'System Preference' },
     ], themeManager.preference);
-    themeSelect.style.width = 'auto';
+    themeSelect.classList.add('settings-select');
     themeSelect.addEventListener('change', async (e) => {
       themeManager.applyTheme(e.target.value);
       await storage.updatePreferences({ theme: e.target.value });
@@ -287,6 +287,7 @@ export async function renderSettingsModule(container, params = {}) {
                 style: `background:${c.hex};`,
                 title: c.label,
                 'aria-label': `Accent ${c.label}`,
+                'aria-pressed': String(themeManager.accent === c.id),
                 onClick: async () => {
                   themeManager.applyAccent(c.id);
                   await storage.updatePreferences({ accentColor: c.id });
@@ -339,7 +340,7 @@ export async function renderSettingsModule(container, params = {}) {
       ],
       String(prefs.syncIntervalMinutes ?? 2)
     );
-    syncIntervalSelect.style.width = 'auto';
+    syncIntervalSelect.classList.add('settings-select');
     syncIntervalSelect.addEventListener('change', async (e) => {
       await storage.updatePreferences({ syncIntervalMinutes: Number(e.target.value) });
       await syncManager.setupPeriodicSync();
@@ -547,7 +548,7 @@ export async function renderSettingsModule(container, params = {}) {
     });
 
     const defaultRem = buildSelect('set-def-rem', REMINDER_OPTIONS, prefs.defaultReminderMinutes || '15');
-    defaultRem.style.width = 'auto';
+    defaultRem.classList.add('settings-select');
     defaultRem.addEventListener('change', async (e) => {
       await storage.updatePreferences({ defaultReminderMinutes: e.target.value });
       showToast({ title: 'Reminder default updated', type: 'success' });
@@ -588,7 +589,7 @@ export async function renderSettingsModule(container, params = {}) {
     const weekStart = buildSelect('set-weekstart', [{ value: 'monday', label: 'Monday' }, { value: 'sunday', label: 'Sunday' }], prefs.weekStart);
     const calView = buildSelect('set-calview', [{ value: 'month', label: 'Monthly' }, { value: 'week', label: 'Weekly' }, { value: 'day', label: 'Daily' }, { value: 'agenda', label: 'Agenda' }], prefs.defaultCalendarView);
 
-    [dateFmt, timeFmt, weekStart, calView].forEach((sel) => (sel.style.width = 'auto'));
+    [dateFmt, timeFmt, weekStart, calView].forEach((sel) => sel.classList.add('settings-select'));
 
     dateFmt.addEventListener('change', (e) => storage.updatePreferences({ dateFormat: e.target.value }));
     timeFmt.addEventListener('change', (e) => storage.updatePreferences({ timeFormat: e.target.value }));

@@ -241,17 +241,7 @@ export async function renderProjectsModule(container) {
   });
 
   const grid = el('div', { className: 'cards-grid' });
-  if (filtered.length === 0) {
-    grid.replaceWith(
-      emptyState({
-        icon: 'folderKanban',
-        title: 'No projects found',
-        description: 'Organize multi-step personal, academic, or professional work.',
-        actionLabel: 'Create Project',
-        onAction: () => openProjectModal(null, { onSaved: rerender }),
-      })
-    );
-  } else {
+  if (filtered.length > 0) {
     for (const p of filtered) {
       const linked = todos.filter((t) => t.projectId === p.id);
       const done = linked.filter((t) => t.status === 'completed').length;
@@ -269,8 +259,9 @@ export async function renderProjectsModule(container) {
         el('div', { className: 'card project-card' }, [
           el('div', { style: 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px;' }, [
             el('div', { style: 'min-width:0;' }, [
-              el('h3', {
-                style: 'font-size:var(--text-base);font-weight:700;cursor:pointer;',
+              el('button', {
+                type: 'button',
+                className: 'project-title-btn',
                 textContent: p.title,
                 onClick: () => openProjectDetailModal(p, rerender),
               }),

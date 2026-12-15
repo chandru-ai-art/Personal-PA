@@ -315,64 +315,93 @@ export async function renderExcelManagerModule(container) {
       rerender();
     });
 
+    const makeStatusBadges = (item) => {
+      const badges = [];
+      if (!item.valid) {
+        badges.push(el('span', { className: 'badge badge-danger', textContent: item.errors.join(' ') }));
+      } else {
+        badges.push(el('span', { className: 'badge badge-success', textContent: 'Valid' }));
+        if (item.isDuplicate) {
+          badges.push(el('span', { className: 'badge badge-info', textContent: `Duplicate (${item.duplicateReason})` }));
+        }
+        if (item.conflicts.length > 0) {
+          badges.push(
+            el('span', {
+              className: 'badge badge-warning',
+              textContent: `Conflict: ${item.conflicts[0].schedule.title} (${item.conflicts[0].schedule.startTime})`,
+            })
+          );
+        }
+      }
+      return badges;
+    };
+
     const previewTable = state.evaluatedRows.length === 0
       ? emptyState({ icon: 'fileSpreadsheet', title: 'Selected sheet has no data rows', description: 'Choose another sheet or check that row 1 contains headers.' })
-      : el('div', { className: 'responsive-table-wrap' }, [
-          el('table', { className: 'ppa-table' }, [
-            el('thead', {}, [
-              el('tr', {}, [
-                el('th', { textContent: 'Use' }),
-                el('th', { textContent: 'Row' }),
-                el('th', { textContent: 'Title' }),
-                el('th', { textContent: 'Date' }),
-                el('th', { textContent: 'Time' }),
-                el('th', { textContent: 'Category' }),
-                el('th', { textContent: 'Validation & Checks' }),
+      : el('div', {}, [
+          el('div', { className: 'responsive-table-wrap validation-table-wrap' }, [
+            el('table', { className: 'ppa-table' }, [
+              el('thead', {}, [
+                el('tr', {}, [
+                  el('th', { textContent: 'Use' }),
+                  el('th', { textContent: 'Row' }),
+                  el('th', { textContent: 'Title' }),
+                  el('th', { textContent: 'Date' }),
+                  el('th', { textContent: 'Time' }),
+                  el('th', { textContent: 'Category' }),
+                  el('th', { textContent: 'Validation & Checks' }),
+                ]),
               ]),
-            ]),
-            el('tbody', {},
-              state.evaluatedRows.slice(0, 150).map((item) => {
-                const trClass = !item.valid ? 'row-invalid' : item.conflicts.length > 0 ? 'row-conflict' : '';
-                const chk = el('input', {
-                  type: 'checkbox',
-                  className: 'ppa-checkbox',
-                  checked: item.include,
-                  disabled: !item.valid,
-                  onChange: (e) => {
-                    item.include = e.target.checked;
-                    rerender();
-                  },
-                });
-                const statusBadges = [];
-                if (!item.valid) {
-                  statusBadges.push(el('span', { className: 'badge badge-danger', textContent: item.errors.join(' ') }));
-                } else {
-                  statusBadges.push(el('span', { className: 'badge badge-success', textContent: 'Valid' }));
-                  if (item.isDuplicate) {
-                    statusBadges.push(el('span', { className: 'badge badge-info', textContent: `Duplicate (${item.duplicateReason})` }));
-                  }
-                  if (item.conflicts.length > 0) {
-                    statusBadges.push(
-                      el('span', {
-                        className: 'badge badge-warning',
-                        textContent: `Conflict: ${item.conflicts[0].schedule.title} (${item.conflicts[0].schedule.startTime})`,
-                      })
-                    );
-                  }
-                }
+              el('tbody', {},
+                state.evaluatedRows.slice(0, 150).map((item) => {
+                  const trClass = !item.valid ? 'row-invalid' : item.conflicts.length > 0 ? 'row-conflict' : '';
+                  const chk = el('input', {
+                    type: 'checkbox',
+                    className: 'ppa-checkbox',
+                    checked: item.include,
+                    disabled: !item.valid,
+                    onChange: (e) => {
+                      item.include = e.target.checked;
+                      rerender();
+                    },
+                  });
 
-                return el('tr', { className: trClass }, [
-                  el('td', {}, [chk]),
-                  el('td', { textContent: `#${item.rowNumber}` }),
-                  el('td', { textContent: item.record.title || '—' }),
-                  el('td', { textContent: item.record.date || '—' }),
-                  el('td', { textContent: `${item.record.startTime || '?'}–${item.record.endTime || '?'}` }),
-                  el('td', { textContent: item.record.category || 'Other' }),
-                  el('td', {}, [el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;' }, statusBadges)]),
-                ]);
-              })
-            ),
+                  return el('tr', { className: trClass }, [
+                    el('td', {}, [chk]),
+                    el('td', { textContent: `#${item.rowNumber}` }),
+                    el('td', { textContent: item.record.title || '—' }),
+                    el('td', { textContent: item.record.date || '—' }),
+                    el('td', { textContent: `${item.record.startTime || '?'}–${item.record.endTime || '?'}` }),
+                    el('td', { textContent: item.record.category || 'Other' }),
+                    el('td', {}, [el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;' }, makeStatusBadges(item))]),
+                  ]);
+                })
+              ),
+            ]),
           ]),
+          el('div', { className: 'validation-cards' },
+            state.evaluatedRows.slice(0, 150).map((item) => {
+              const chk = el('input', {
+                type: 'checkbox',
+                className: 'ppa-checkbox',
+                checked: item.include,
+                disabled: !item.valid,
+                'aria-label': `Include row ${item.rowNumber}`,
+                onChange: (e) => {
+                  item.include = e.target.checked;
+                  rerender();
+                },
+              });
+              return el('div', { className: 'validation-card' }, [
+                el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;' }, [
+                  el('label', { className: 'checkbox-wrap', style: 'min-height:44px;font-weight:600;' }, [chk, `#${item.rowNumber} ${item.record.title || 'Untitled'}`]),
+                  el('span', { className: 'badge badge-neutral', textContent: item.record.category || 'Other' }),
+                ]),
+                el('div', { style: 'font-size:12px;color:var(--text-secondary);' }, `${item.record.date || '—'} • ${item.record.startTime || '?'}–${item.record.endTime || '?'}`),
+                el('div', { style: 'display:flex;gap:4px;flex-wrap:wrap;' }, makeStatusBadges(item)),
+              ]);
+            })
+          ),
         ]);
 
     const executeConfirmedImport = async () => {
@@ -503,27 +532,29 @@ export async function renderExcelManagerModule(container) {
     : null;
 
   container.replaceChildren(
-    el('div', { className: 'module-header' }, [
-      el('div', { className: 'module-title-block' }, [
-        el('h2', { textContent: 'Excel Timetable' }),
-        el('p', { textContent: `Create, import (.xlsx / .xls / .csv), validate & export timetables (${schedules.length} schedule records)` }),
+    ...[
+      el('div', { className: 'module-header' }, [
+        el('div', { className: 'module-title-block' }, [
+          el('h2', { textContent: 'Excel Timetable' }),
+          el('p', { textContent: `Create, import (.xlsx / .xls / .csv), validate & export timetables (${schedules.length} schedule records)` }),
+        ]),
+        el('div', { className: 'module-actions' }, [
+          el('button', {
+            className: 'btn btn-primary btn-sm',
+            type: 'button',
+            onClick: () => openScheduleModal(null, { onSaved: rerender }),
+          }, [createIcon('plus', 14), 'Add Timetable Block']),
+        ]),
       ]),
-      el('div', { className: 'module-actions' }, [
-        el('button', {
-          className: 'btn btn-primary btn-sm',
-          type: 'button',
-          onClick: () => openScheduleModal(null, { onSaved: rerender }),
-        }, [createIcon('plus', 14), 'Add Timetable Block']),
+      summaryBanner,
+      exportCard,
+      el('div', { className: 'card', style: 'margin-bottom:20px;' }, [
+        el('div', { className: 'card-header' }, [
+          el('h3', { className: 'card-title' }, [createIcon('upload', 16), 'Import Timetable (.xlsx, .xls, .csv)']),
+        ]),
+        el('div', { className: 'card-body' }, [dropzone]),
       ]),
-    ]),
-    summaryBanner,
-    exportCard,
-    el('div', { className: 'card', style: 'margin-bottom:20px;' }, [
-      el('div', { className: 'card-header' }, [
-        el('h3', { className: 'card-title' }, [createIcon('upload', 16), 'Import Timetable (.xlsx, .xls, .csv)']),
-      ]),
-      el('div', { className: 'card-body' }, [dropzone]),
-    ]),
-    importSection
+      importSection,
+    ].filter(Boolean)
   );
 }

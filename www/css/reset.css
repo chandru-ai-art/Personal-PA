@@ -15,6 +15,7 @@ body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
+  line-height: var(--leading-normal);
   color: var(--text-primary);
   background-color: var(--bg-canvas);
   -webkit-font-smoothing: antialiased;
@@ -23,11 +24,18 @@ body {
   transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
 }
 
+::selection {
+  background: var(--accent-soft-strong);
+  color: var(--text-primary);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
-    transition-duration: 150ms !important;
-    animation-duration: 150ms !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
   }
 }
