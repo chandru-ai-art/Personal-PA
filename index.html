@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-accent="teal">
+<html lang="en" data-theme="light" data-accent="indigo">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="description" content="Personal PA — Personal Productivity Command Center synchronized with Google Sheets & Google Drive." />
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F7F9" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C0F14" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" id="meta-theme-color" content="#F6F7FB" />
   <title>Personal PA — Productivity Command Center</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/icons/logo.svg" />
@@ -36,7 +39,9 @@
         }
         document.documentElement.setAttribute('data-theme', resolved);
         document.documentElement.setAttribute('data-theme-pref', savedTheme);
-        var savedAccent = localStorage.getItem('ppa_accent') || 'teal';
+        var metaTheme = document.getElementById('meta-theme-color');
+        if (metaTheme) metaTheme.setAttribute('content', resolved === 'dark' ? '#0B1120' : '#F6F7FB');
+        var savedAccent = localStorage.getItem('ppa_accent') || 'indigo';
         document.documentElement.setAttribute('data-accent', savedAccent);
       } catch (e) {}
     })();
@@ -331,6 +336,9 @@
               <button class="dropdown-item" type="button" data-quick-add="note" role="menuitem">
                 <span data-icon="fileText"></span> New Note
               </button>
+              <button class="dropdown-item" type="button" data-quick-add="study-session" role="menuitem">
+                <span data-icon="graduationCap"></span> New Study Session
+              </button>
             </div>
           </div>
 
@@ -352,6 +360,12 @@
             </div>
           </div>
 
+          <!-- NAMI Assistant Trigger -->
+          <button id="nami-trigger-btn" class="nami-trigger-btn" type="button" title="Open NAMI Assistant" aria-label="Open NAMI Assistant">
+            <span id="nami-trigger-avatar"></span>
+            <span class="hide-sm">NAMI</span>
+          </button>
+
           <!-- Notifications Trigger -->
           <div class="dropdown-wrap" id="notifications-wrap">
             <button id="notifications-btn" class="icon-btn notification-btn" type="button" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
@@ -370,13 +384,33 @@
             </div>
           </div>
 
-          <!-- Google Account Button / Chip -->
-          <button id="topbar-account-btn" class="account-chip desktop-only-control" type="button" title="Google Account & Sync">
-            <span class="account-chip-avatar" id="topbar-account-avatar">
-              <span data-icon="user"></span>
-            </span>
-            <span class="account-chip-label hide-md" id="topbar-account-label">Sign In</span>
-          </button>
+          <!-- Profile & Account Dropdown -->
+          <div class="dropdown-wrap" id="topbar-account-wrap">
+            <button id="topbar-account-btn" class="account-chip" type="button" title="Profile, Account & Sync" aria-label="Profile, Account & Sync" aria-haspopup="true" aria-expanded="false">
+              <span class="account-chip-avatar" id="topbar-account-avatar">
+                <span data-icon="user"></span>
+              </span>
+              <span class="account-chip-label hide-md hide-sm" id="topbar-account-label">Profile</span>
+            </button>
+            <div id="profile-dropdown-menu" class="dropdown-menu dropdown-right profile-dropdown-menu" role="menu" hidden>
+              <div class="profile-menu-header">
+                <span id="profile-menu-avatar"></span>
+                <div class="profile-menu-meta">
+                  <div class="profile-menu-name" id="profile-menu-name">Local Workspace</div>
+                  <div class="profile-menu-role" id="profile-menu-role">Personal Workspace</div>
+                </div>
+              </div>
+              <button class="dropdown-item" type="button" id="profile-edit-btn" role="menuitem">
+                <span data-icon="edit"></span> Edit Profile & Avatar
+              </button>
+              <button class="dropdown-item" type="button" id="profile-settings-btn" role="menuitem">
+                <span data-icon="settings"></span> Account & Settings
+              </button>
+              <button class="dropdown-item" type="button" id="profile-sync-btn" role="menuitem">
+                <span data-icon="refresh"></span> Google Sync Status
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -385,13 +419,18 @@
 
       <!-- Main Workspace Container -->
       <main id="main-content" class="main-content" tabindex="-1">
-        <div class="loading-skeleton-page">
-          <div class="skeleton skeleton-title"></div>
-          <div class="skeleton-grid">
+        <div class="loading-skeleton-shell">
+          <div class="skeleton skeleton-hero"></div>
+          <div class="skeleton-overview-grid">
             <div class="skeleton skeleton-card"></div>
             <div class="skeleton skeleton-card"></div>
             <div class="skeleton skeleton-card"></div>
             <div class="skeleton skeleton-card"></div>
+          </div>
+          <div class="skeleton skeleton-focus"></div>
+          <div class="skeleton-cols">
+            <div class="skeleton skeleton-panel"></div>
+            <div class="skeleton skeleton-panel"></div>
           </div>
         </div>
       </main>
@@ -402,7 +441,7 @@
       <span data-icon="plus" data-icon-size="22"></span>
     </button>
 
-    <!-- Mobile Bottom Navigation (4 Approved Destinations: Home, Plan, Study, Menu) -->
+    <!-- Mobile Bottom Navigation (4 Approved Destinations: Home, Plan, Study, More) -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Primary Navigation">
       <a href="#/overview" class="mobile-bottom-item" data-route="overview" data-mobile-dest="home">
         <span data-icon="home" data-icon-size="18"></span>
@@ -416,9 +455,9 @@
         <span data-icon="graduationCap" data-icon-size="18"></span>
         <span>Study</span>
       </a>
-      <button id="mobile-more-btn" class="mobile-bottom-item" type="button" data-mobile-dest="menu" aria-label="Open Menu">
-        <span data-icon="menu" data-icon-size="18"></span>
-        <span>Menu</span>
+      <button id="mobile-more-btn" class="mobile-bottom-item" type="button" data-mobile-dest="menu" aria-label="Open More menu" aria-haspopup="dialog" aria-expanded="false">
+        <span data-icon="moreHorizontal" data-icon-size="18"></span>
+        <span>More</span>
       </button>
     </nav>
   </div>

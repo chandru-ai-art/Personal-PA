@@ -23,18 +23,33 @@ const CATEGORIES = [
 let isOpen = false;
 let activeCategory = 'all';
 let activeIndex = 0;
+let searchLastFocused = null;
+let searchKeyHandler = null;
 
 export function closeGlobalSearch() {
   const root = document.getElementById('search-modal-root');
   if (!root) return;
+  if (searchKeyHandler) {
+    document.removeEventListener('keydown', searchKeyHandler);
+    searchKeyHandler = null;
+  }
   root.replaceChildren();
   root.hidden = true;
   isOpen = false;
+  document.body.classList.remove('modal-open');
+  document.body.style.overflow = '';
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.inert = false;
+  if (searchLastFocused && typeof searchLastFocused.focus === 'function' && document.contains(searchLastFocused)) {
+    searchLastFocused.focus();
+  }
+  searchLastFocused = null;
 }
 
 export async function openGlobalSearch() {
   const root = document.getElementById('search-modal-root');
   if (!root) return;
+  searchLastFocused = document.activeElement;
   isOpen = true;
   activeIndex = 0;
 
@@ -169,6 +184,18 @@ export async function openGlobalSearch() {
 
   root.replaceChildren(palette);
   root.hidden = false;
+  document.body.classList.add('modal-open');
+  document.body.style.overflow = 'hidden';
+  const shell = document.getElementById('app-shell');
+  if (shell) shell.inert = true;
+  if (searchKeyHandler) document.removeEventListener('keydown', searchKeyHandler);
+  searchKeyHandler = (e) => {
+    if (e.key === 'Escape' && isOpen) {
+      e.preventDefault();
+      closeGlobalSearch();
+    }
+  };
+  document.addEventListener('keydown', searchKeyHandler);
   root.onclick = (e) => {
     if (e.target === root) closeGlobalSearch();
   };

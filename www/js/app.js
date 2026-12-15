@@ -14,14 +14,17 @@ import { syncManager } from './cloud/sync-manager.js';
 import { hydrateIcons } from './ui/icons.js';
 import { themeManager } from './ui/theme.js';
 import { clearSystemBanner, renderSystemBanner } from './ui/components.js';
-import { initNavigationChrome, updateSidebarBadges } from './ui/navigation.js';
+import { initNavigationChrome, updateSidebarBadges, closeMobileMoreSheet } from './ui/navigation.js';
+import { closeDialog } from './ui/dialogs.js';
 import { showToast } from './ui/toast.js';
 import { router } from './router.js';
 import { isNativePlatform, initNativeShell } from './platform/native-bridge.js';
-import { initGlobalSearchShortcut, openGlobalSearch } from './modules/search.js';
+import { initGlobalSearchShortcut, openGlobalSearch, closeGlobalSearch } from './modules/search.js';
 import { notificationService } from './modules/notifications.js';
 import { studyTimerEngine } from './services/study-timer-engine.js';
 import { extensionBridge } from './services/extension-bridge.js';
+import { syncProfileChrome, openProfileEditorModal } from './ui/avatars.js';
+import { createNamiAvatar, initNamiNetworkListeners, openNamiAssistant } from './ui/nami.js';
 
 async function refreshGlobalBadges() {
   const todos = await storage.getAll(COLLECTIONS.TODOS);
@@ -106,6 +109,8 @@ async function handleQuickAdd(kind) {
   } else if (kind === 'goal') {
     const { openGoalModal } = await import('./modules/habits.js');
     openGoalModal(null, { onSaved });
+  } else if (kind === 'study-session') {
+    router.navigate('study', { tab: 'focus' });
   }
 }
 
@@ -129,15 +134,19 @@ async function bootstrap() {
   registerPwaSupport();
   initNativeShell({
     onBackButton: () => {
+      const searchRoot = document.getElementById('search-modal-root');
+      if (searchRoot && !searchRoot.hidden) {
+        closeGlobalSearch();
+        return true;
+      }
       const modalRoot = document.getElementById('modal-root');
       if (modalRoot && !modalRoot.hidden) {
-        modalRoot.click();
+        closeDialog();
         return true;
       }
       const moreRoot = document.getElementById('mobile-more-root');
       if (moreRoot && !moreRoot.hidden) {
-        moreRoot.replaceChildren();
-        moreRoot.hidden = true;
+        closeMobileMoreSheet();
         return true;
       }
       const shell = document.getElementById('app-shell');
@@ -171,10 +180,17 @@ async function bootstrap() {
     onOpenSearch: openGlobalSearch,
     onSyncClick: () => syncManager.openSyncStatusModal(),
     onAccountClick: () => router.navigate('settings', { tab: 'account' }),
+    onEditProfile: () => openProfileEditorModal({ authUser: googleAuth.user }),
+    onNamiClick: () => openNamiAssistant(),
     onThemeChange: (nextTheme) => {
       storage.updatePreferences({ theme: nextTheme }).catch(() => {});
     },
   });
+
+  const namiSlot = document.getElementById('nami-trigger-avatar');
+  if (namiSlot) namiSlot.replaceChildren(createNamiAvatar({ size: 22 }));
+  initNamiNetworkListeners();
+  await syncProfileChrome(googleAuth.user);
 
   initGlobalSearchShortcut();
 
@@ -211,6 +227,9 @@ async function bootstrap() {
   window.addEventListener('online', updateSystemBanners);
   window.addEventListener('offline', updateSystemBanners);
   window.addEventListener('auth:changed', updateSystemBanners);
+  window.addEventListener('profile:changed', () => {
+    if (router.currentRoute === 'overview') router.render();
+  });
 
   await refreshGlobalBadges();
   updateSystemBanners();

@@ -4,9 +4,11 @@
 import { el } from '../utils/helpers.js';
 import { createIcon } from './icons.js';
 
-export function emptyState({ icon = 'fileText', title, description, actionLabel, onAction }) {
+export function emptyState({ icon = 'fileText', illustration = null, title, description, actionLabel, onAction }) {
   return el('div', { className: 'empty-state' }, [
-    el('div', { className: 'empty-state-icon' }, createIcon(icon, 20)),
+    illustration
+      ? el('div', { className: 'empty-state-illustration' }, illustration)
+      : el('div', { className: 'empty-state-icon' }, createIcon(icon, 20)),
     el('div', { className: 'empty-state-title', textContent: title }),
     description ? el('div', { className: 'empty-state-desc', textContent: description }) : null,
     actionLabel && onAction
@@ -15,6 +17,29 @@ export function emptyState({ icon = 'fileText', title, description, actionLabel,
           actionLabel,
         ])
       : null,
+  ]);
+}
+
+export function loadingSkeleton({ variant = 'list', count = 3 } = {}) {
+  const safeCount = Math.max(1, Math.min(8, Number(count) || 3));
+  if (variant === 'dashboard') {
+    return el('div', { className: 'loading-skeleton-shell', 'aria-busy': 'true', 'aria-label': 'Loading dashboard' }, [
+      el('div', { className: 'skeleton skeleton-hero' }),
+      el('div', { className: 'skeleton-grid' }, Array.from({ length: 4 }, () => el('div', { className: 'skeleton skeleton-card' }))),
+      el('div', { className: 'skeleton-cols' }, [
+        el('div', { className: 'skeleton skeleton-panel' }),
+        el('div', { className: 'skeleton skeleton-panel' }),
+      ]),
+    ]);
+  }
+  if (variant === 'cards') {
+    return el('div', { className: 'skeleton-grid', 'aria-busy': 'true', 'aria-label': 'Loading content' },
+      Array.from({ length: safeCount }, () => el('div', { className: 'skeleton skeleton-card' }))
+    );
+  }
+  return el('div', { className: 'skeleton-stack', 'aria-busy': 'true', 'aria-label': 'Loading items' }, [
+    el('div', { className: 'skeleton skeleton-title' }),
+    ...Array.from({ length: safeCount }, () => el('div', { className: 'skeleton skeleton-row' })),
   ]);
 }
 

@@ -6,6 +6,7 @@ import { storage } from '../../database/storage-service.js';
 import { studyService } from '../../services/study-service.js';
 import { el } from '../../utils/helpers.js';
 import { formatDateDisplay, todayDateStr } from '../../utils/dates.js';
+import { isValidDateStr } from '../../utils/validation.js';
 import { formatDurationShort } from '../time-tracker.js';
 import { createIcon } from '../../ui/icons.js';
 import { buildSelect, emptyState, formField } from '../../ui/components.js';
@@ -17,6 +18,20 @@ const historyState = {
   subjectId: 'all',
   mode: 'all',
 };
+
+export function validateStudySessionFormInput({ title, date, durationMinutes }) {
+  if (!String(title || '').trim()) {
+    return { valid: false, error: 'Session title is required.' };
+  }
+  if (!isValidDateStr(date)) {
+    return { valid: false, error: 'Valid date (YYYY-MM-DD) is required.' };
+  }
+  const mins = Number(durationMinutes);
+  if (!Number.isFinite(mins) || mins < 1 || mins > 1440) {
+    return { valid: false, error: 'Duration must be between 1 and 1,440 minutes.' };
+  }
+  return { valid: true, error: '' };
+}
 
 export async function openStudySessionModal(existing = null, { subjects = [], topics = [], onSaved = null } = {}) {
   const titleInput = el('input', {
@@ -68,7 +83,7 @@ export async function openStudySessionModal(existing = null, { subjects = [], to
   notesInput.value = existing?.notes || '';
   const errorBox = el('div', { className: 'form-error', hidden: true });
 
-  const form = el('form', { className: 'form-grid' }, [
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
     formField({ label: 'Session Title *', id: 'study-sess-title', inputEl: titleInput, full: true }),
     formField({ label: 'Subject', id: 'study-sess-subj', inputEl: subjSelect }),
     formField({ label: 'Topic (Optional)', id: 'study-sess-topic', inputEl: topicSelect }),
@@ -86,7 +101,19 @@ export async function openStudySessionModal(existing = null, { subjects = [], to
     onClick: async () => {
       try {
         errorBox.hidden = true;
-        const durSec = Math.max(60, Math.round(Number(minsInput.value || 0) * 60));
+        const rawMins = minsInput.value.trim();
+        const mins = rawMins === '' ? NaN : Number(rawMins);
+        const check = validateStudySessionFormInput({
+          title: titleInput.value,
+          date: dateInput.value,
+          durationMinutes: mins,
+        });
+        if (!check.valid) {
+          errorBox.textContent = check.error;
+          errorBox.hidden = false;
+          return;
+        }
+        const durSec = Math.round(mins * 60);
         const payload = {
           title: titleInput.value.trim(),
           subjectId: subjSelect.value,
@@ -98,10 +125,10 @@ export async function openStudySessionModal(existing = null, { subjects = [], to
         };
         if (existing) {
           await storage.update(COLLECTIONS.STUDY_SESSIONS, existing.id, payload);
-          showToast({ title: 'Study session updated', type: 'success' });
+          showToast({ title: 'Study session updated', message: payload.title, type: 'success' });
         } else {
           await studyService.logStudySession(payload);
-          showToast({ title: 'Study session logged', type: 'success' });
+          showToast({ title: 'Study session logged', message: payload.title, type: 'success' });
         }
         closeDialog();
         if (onSaved) onSaved();
@@ -120,7 +147,7 @@ export async function openStudySessionModal(existing = null, { subjects = [], to
   openModal({
     title: existing ? 'Edit Study Session' : 'Log Study Session',
     content: form,
-    footer: [
+    footerButtons: [
       el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Cancel', onClick: closeDialog }),
       submitBtn,
     ],
@@ -131,6 +158,9 @@ export function renderHistoryView(container, data, rerender) {
   const { sessions, subjects, topics } = data;
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
   const topicMap = new Map(topics.map((t) => [t.id, t]));
+  if (historyState.subjectId !== 'all' && !subjectMap.has(historyState.subjectId)) {
+    historyState.subjectId = 'all';
+  }
 
   const toolbar = el('div', { className: 'study-section-toolbar' }, [
     el('div', { className: 'study-section-heading' }, [
@@ -205,9 +235,9 @@ export function renderHistoryView(container, data, rerender) {
     if (filtered.length === 0) {
       listWrap.replaceChildren(
         emptyState({
-          iconName: 'clock',
+          icon: 'clock',
           title: 'No matching study sessions',
-          message: 'Log a study session to build your study history.',
+          description: 'Log a study session to build your study history.',
           actionLabel: 'Log Session',
           onAction: () => openStudySessionModal(null, { subjects, topics, onSaved: rerender }),
         })
@@ -222,7 +252,7 @@ export function renderHistoryView(container, data, rerender) {
         return el('div', { className: 'record-row' }, [
           el('div', { className: 'record-main' }, [
             el('div', { className: 'study-topic-title-line' }, [
-              subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || '#6366F1'}` }) : null,
+              subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || 'var(--accent-primary)'}` }) : null,
               el('span', { className: 'record-title', textContent: s.title }),
               el('span', { className: 'badge badge-info', textContent: formatDurationShort(s.durationSeconds) }),
               el('span', { className: 'badge badge-neutral', textContent: s.mode || 'manual' }),
@@ -253,9 +283,13 @@ export function renderHistoryView(container, data, rerender) {
                   danger: true,
                 });
                 if (!ok) return;
-                await storage.delete(COLLECTIONS.STUDY_SESSIONS, s.id);
-                showToast({ title: 'Study session deleted', type: 'info' });
-                rerender();
+                try {
+                  await storage.remove(COLLECTIONS.STUDY_SESSIONS, s.id);
+                  showToast({ title: 'Study session deleted', message: s.title, type: 'info' });
+                  rerender();
+                } catch (err) {
+                  showToast({ title: 'Delete failed', message: err.message, type: 'error' });
+                }
               },
             }, [createIcon('trash', 14)]),
           ]),

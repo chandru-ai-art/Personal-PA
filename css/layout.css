@@ -196,18 +196,27 @@
 }
 
 .nav-subitem {
-  min-height: 34px;
+  min-height: 38px;
   padding: 6px 10px;
   font-size: var(--text-xs);
 }
 
-.mobile-menu-section-label {
+.mobile-more-section {
+  margin-bottom: var(--space-4);
+}
+
+.mobile-more-section:last-child {
+  margin-bottom: 0;
+}
+
+.mobile-menu-section-label,
+.mobile-more-section-label {
   font-size: var(--text-2xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-3) 0 var(--space-2);
 }
 
 .nav-icon {
@@ -303,6 +312,7 @@
 /* Main Workspace Column */
 .app-main {
   flex: 1;
+  min-width: 0;
   margin-left: 0;
   min-width: 0;
   display: flex;
@@ -357,6 +367,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex-shrink: 1;
 }
 
 .topbar-subtitle {
@@ -366,6 +378,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
 }
 
 .topbar-center {

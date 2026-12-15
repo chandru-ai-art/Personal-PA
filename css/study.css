@@ -5,11 +5,25 @@
   align-items: center;
   gap: var(--space-2);
   overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
   padding: var(--space-1);
-  background: var(--bg-glass);
+  background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   margin-bottom: var(--space-5);
+}
+
+.study-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .study-tablist {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }
 
 .study-tab-btn {
@@ -35,7 +49,7 @@
 
 .study-tab-btn.active {
   background: var(--accent-primary);
-  color: #ffffff;
+  color: var(--accent-contrast);
 }
 
 .study-tab-btn:focus-visible {
@@ -68,6 +82,7 @@
 .study-kpi-value {
   font-size: 1.65rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   line-height: 1.2;
 }
@@ -124,7 +139,7 @@
 .study-progress-track {
   width: 100%;
   height: 8px;
-  background: var(--bg-tertiary, rgba(148, 163, 184, 0.2));
+  background: var(--bg-tertiary);
   border-radius: 999px;
   overflow: hidden;
 }
@@ -173,7 +188,7 @@
   width: 12px;
   height: 44px;
   border-radius: 999px;
-  background: var(--bg-tertiary, rgba(148, 163, 184, 0.2));
+  background: var(--bg-tertiary);
   display: flex;
   align-items: flex-end;
   overflow: hidden;
@@ -417,7 +432,7 @@
 
 .study-mode-pill.active {
   border-color: var(--accent-primary);
-  background: var(--accent-soft, rgba(99, 102, 241, 0.12));
+  background: var(--accent-soft);
 }
 
 .study-mode-label {
@@ -460,7 +475,7 @@
 }
 
 .study-timer-active.on-break {
-  border-color: #10B981;
+  border-color: var(--status-success);
 }
 
 .study-timer-top {
@@ -516,7 +531,48 @@
   gap: var(--space-2);
 }
 
+.study-timer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
 @media (max-width: 768px) {
+  .study-tab-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    scroll-snap-align: start;
+  }
+  .study-week-strip {
+    gap: 4px;
+  }
+  .study-day-pill {
+    padding: 6px 2px;
+    min-height: 44px;
+  }
+  .study-topic-row .record-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .study-inline-select {
+    flex: 1 1 140px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .study-mini-num {
+    min-width: 76px;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .study-timer-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
   .study-timer-modes,
   .study-timer-form-grid,
   .study-timer-stats-row {

@@ -150,8 +150,10 @@
     max-height: 440px;
   }
 
-  .modal-root {
+  .modal-root,
+  .modal-root.variant-fullscreen {
     align-items: center;
+    justify-content: center;
     padding: var(--space-4);
   }
 
@@ -167,11 +169,30 @@
     max-width: 800px;
   }
 
+  .modal-dialog.modal-fullscreen {
+    max-width: 680px;
+    height: auto;
+    max-height: 90dvh;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--border-default);
+    animation: modal-enter 180ms var(--ease-out);
+  }
+
+  .modal-dialog.modal-fullscreen .modal-header {
+    padding-top: var(--space-3);
+    position: static;
+  }
+
+  .modal-dialog.modal-fullscreen .modal-footer {
+    position: static;
+    padding-bottom: var(--space-3);
+  }
+
   .sheet-drag-handle {
     display: none;
   }
 
-  .form-control, .form-select, .form-textarea {
+  .form-control, .form-select, .form-textarea, .input {
     min-height: 38px;
     padding: 8px 12px;
     font-size: var(--text-sm);
@@ -220,7 +241,9 @@
 @media (min-width: 768px) and (max-width: 1023px) {
   .topbar-subtitle,
   .hide-md,
-  .hide-sm {
+  .hide-sm,
+  .sidebar #sidebar-collapse-btn,
+  .search-trigger .kbd {
     display: none;
   }
 
@@ -343,6 +366,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  .kpi-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -378,6 +405,21 @@
   }
 }
 
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .topbar-subtitle,
+  .account-chip-label {
+    display: none;
+  }
+
+  .topbar-center {
+    max-width: 220px;
+  }
+
+  .topbar-right .sync-label {
+    display: none;
+  }
+}
+
 @media (min-width: 1280px) {
   .kpi-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -386,12 +428,12 @@
 
 /* Touch Device Overrides (independent of viewport width, e.g. touch tablets) */
 @media (pointer: coarse) {
-  .form-control, .form-select, .form-textarea {
+  .form-control, .form-select, .form-textarea, .input {
     font-size: 16px;
     min-height: 44px;
   }
 
-  .btn, .segmented-btn, .habit-day-btn, .weekday-chip {
+  .btn, .segmented-btn, .habit-day-btn, .weekday-chip, .nav-subitem, .quick-add-tile {
     min-height: 44px;
   }
 

@@ -107,11 +107,11 @@ export function renderStudyDashboardView(container, data, { onNavigateTab, reren
     ]),
     subjects.length === 0
       ? emptyState({
-          iconName: 'bookOpen',
+          icon: 'bookOpen',
           title: 'No subjects added',
-          message: 'Add your courses or exam topics to track progress.',
+          description: 'Add your courses or exam topics to track progress.',
           actionLabel: 'Add Subject',
-          onAction: () => openSubjectModal(null, { onSaved: rerender }),
+          onAction: () => openSubjectModal(null, { subjects, onSaved: rerender }),
         })
       : el('div', { className: 'study-compact-list' }, subjects.slice(0, 5).map((s) => {
           const subTopics = topics.filter((t) => t.subjectId === s.id);
@@ -120,13 +120,13 @@ export function renderStudyDashboardView(container, data, { onNavigateTab, reren
           return el('div', { className: 'study-compact-item' }, [
             el('div', { className: 'study-compact-row' }, [
               el('span', { className: 'study-topic-title-line' }, [
-                el('span', { className: 'study-color-dot', style: `background:${s.color || '#6366F1'}` }),
+                el('span', { className: 'study-color-dot', style: `background:${s.color || 'var(--accent-primary)'}` }),
                 el('strong', { textContent: s.title }),
               ]),
               el('span', { className: 'study-muted-sub', textContent: `${mastered}/${subTopics.length} mastered` }),
             ]),
             el('div', { className: 'study-progress-track' }, [
-              el('div', { className: 'study-progress-fill', style: `width:${pct}%;background:${s.color || '#6366F1'}` }),
+              el('div', { className: 'study-progress-fill', style: `width:${pct}%;background:${s.color || 'var(--accent-primary)'}` }),
             ]),
           ]);
         })),
@@ -144,9 +144,9 @@ export function renderStudyDashboardView(container, data, { onNavigateTab, reren
     ]),
     recentSessions.length === 0
       ? emptyState({
-          iconName: 'clock',
+          icon: 'clock',
           title: 'No study sessions yet',
-          message: 'Log a study session to start building your streak.',
+          description: 'Log a study session to start building your streak.',
           actionLabel: 'Log Session',
           onAction: () => openStudySessionModal(null, { subjects, topics, onSaved: rerender }),
         })
@@ -154,7 +154,7 @@ export function renderStudyDashboardView(container, data, { onNavigateTab, reren
           const subj = subjectMap.get(sess.subjectId);
           return el('div', { className: 'study-compact-row study-history-mini' }, [
             el('div', { className: 'study-topic-title-line' }, [
-              subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || '#6366F1'}` }) : null,
+              subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || 'var(--accent-primary)'}` }) : null,
               el('span', { className: 'record-title', textContent: sess.title }),
             ].filter(Boolean)),
             el('span', {
@@ -177,9 +177,9 @@ export function renderStudyDashboardView(container, data, { onNavigateTab, reren
     ]),
     goals.length === 0
       ? emptyState({
-          iconName: 'target',
+          icon: 'target',
           title: 'No study goals yet',
-          message: 'Create daily or weekly goals for your subjects.',
+          description: 'Create daily or weekly goals for your subjects.',
           actionLabel: 'Add Goal',
           onAction: () => onNavigateTab('goals'),
         })

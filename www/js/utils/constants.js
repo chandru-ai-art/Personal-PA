@@ -296,13 +296,13 @@ export const REMINDER_OPTIONS = [
 ];
 
 export const ACCENT_COLORS = [
-  { id: 'teal', label: 'Focus Teal', hex: '#0F766E' },
-  { id: 'indigo', label: 'Aurora Indigo', hex: '#6366F1' },
-  { id: 'violet', label: 'Soft Lavender', hex: '#A78BFA' },
-  { id: 'blue', label: 'Sky Blue', hex: '#38BDF8' },
-  { id: 'emerald', label: 'Mint Green', hex: '#34D399' },
-  { id: 'rose', label: 'Coral', hex: '#FB7185' },
-  { id: 'amber', label: 'Amber', hex: '#FBBF24' },
+  { id: 'indigo', label: 'Indigo Primary', hex: '#4F46E5' },
+  { id: 'violet', label: 'Electric Violet', hex: '#8B5CF6' },
+  { id: 'teal', label: 'Focus Teal', hex: '#0D9488' },
+  { id: 'blue', label: 'Ocean Blue', hex: '#1D4ED8' },
+  { id: 'emerald', label: 'Emerald Green', hex: '#047857' },
+  { id: 'rose', label: 'Crimson Rose', hex: '#BE123C' },
+  { id: 'amber', label: 'Warm Amber', hex: '#B45309' },
 ];
 
 export const DEFAULT_PREFERENCES = {
@@ -310,7 +310,7 @@ export const DEFAULT_PREFERENCES = {
   title: 'Workspace Preferences',
   description: 'User preferences and appearance configuration',
   theme: 'system',
-  accentColor: 'teal',
+  accentColor: 'indigo',
   sidebarCollapsed: false,
   dateFormat: 'YYYY-MM-DD',
   timeFormat: '12h',
@@ -327,7 +327,7 @@ export const DEFAULT_PREFERENCES = {
 };
 
 export const ROUTES = {
-  overview: { title: 'Dashboard', subtitle: 'Futuristic Personal PA productivity command center' },
+  overview: { title: 'Home', subtitle: 'Daily overview, tasks, and focus progress' },
   tasks: { title: 'My Tasks', subtitle: 'Actionable to-dos, priorities & deadlines' },
   calendar: { title: 'Calendar', subtitle: 'Unified schedules, events & deadlines' },
   'daily-planner': { title: 'Daily Planner', subtitle: 'Hour-by-hour time blocks & daily focus' },
@@ -343,8 +343,8 @@ export const ROUTES = {
   'my-day': { title: 'My Day', subtitle: 'Focus on what matters today' },
   events: { title: 'Events', subtitle: 'Important milestones, hackathons & gatherings' },
   projects: { title: 'Projects', subtitle: 'Multi-step initiatives & progress tracking' },
-  notes: { title: 'Notes & Ideas', subtitle: 'Quick thoughts, research & study notes' },
-  study: { title: 'Study Companion', subtitle: 'Subjects, topics, daily targets & study history' },
+  notes: { title: 'Notes', subtitle: 'Quick thoughts, research & study notes' },
+  study: { title: 'Study', subtitle: 'Study companion: subjects, topics, targets & history' },
   settings: { title: 'Settings', subtitle: 'Google Sheets sync, Drive backups, themes & PWA' },
 };
 

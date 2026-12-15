@@ -89,14 +89,14 @@ export async function renderStudyAnalyticsView(container) {
   renderLineChart(weeklyWrap, {
     labels: report.weeklySeries.map((w) => w.label),
     values: report.weeklySeries.map((w) => w.hours),
-    color: 'var(--aurora-sky, #38BDF8)',
+    color: 'var(--chart-sky)',
   });
 
   const monthlyWrap = el('div', { className: 'chart-canvas-wrap' });
   renderBarChart(monthlyWrap, {
     labels: report.monthlySeries.map((m) => m.label),
     values: report.monthlySeries.map((m) => m.hours),
-    color: 'var(--aurora-lavender, #A78BFA)',
+    color: 'var(--chart-violet)',
   });
 
   const subjectDonut = el('div', { style: 'padding:8px 0;' });
@@ -111,7 +111,7 @@ export async function renderStudyAnalyticsView(container) {
 
   // Topic-wise breakdown
   const topicList = report.byTopic.length === 0
-    ? emptyState({ iconName: 'graduationCap', title: 'No topic-linked sessions yet', message: 'Select a topic when starting a study session.' })
+    ? emptyState({ icon: 'graduationCap', title: 'No topic-linked sessions yet', description: 'Select a topic when starting a study session.' })
     : el('div', { className: 'study-compact-list' }, report.byTopic.slice(0, 8).map((t) =>
         el('div', { className: 'study-compact-row study-history-mini' }, [
           el('div', { className: 'study-topic-title-line' }, [
@@ -125,7 +125,7 @@ export async function renderStudyAnalyticsView(container) {
 
   // Website-wise breakdown
   const websiteList = report.byWebsite.length === 0
-    ? emptyState({ iconName: 'cloud', title: 'No website activity synced yet', message: 'Permitted learning website durations from the Chrome extension appear here.' })
+    ? emptyState({ icon: 'cloud', title: 'No website activity synced yet', description: 'Permitted learning website durations from the Chrome extension appear here.' })
     : el('div', { className: 'study-compact-list' }, report.byWebsite.slice(0, 8).map((w) =>
         el('div', { className: 'study-compact-row study-history-mini' }, [
           el('div', { className: 'study-topic-title-line' }, [

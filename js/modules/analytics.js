@@ -132,9 +132,9 @@ export async function renderAnalyticsModule(container) {
 
   // Completed vs Pending Tasks Donut
   const taskStatusSegments = [
-    { label: 'Completed', value: completedTasks.length, color: '#34D399' },
-    { label: 'Pending (On Time)', value: Math.max(0, pendingTasks.length - overdueTasks.length), color: '#38BDF8' },
-    { label: 'Overdue', value: overdueTasks.length, color: '#FB7185' },
+    { label: 'Completed', value: completedTasks.length, color: 'var(--chart-emerald)' },
+    { label: 'Pending (On Time)', value: Math.max(0, pendingTasks.length - overdueTasks.length), color: 'var(--chart-sky)' },
+    { label: 'Overdue', value: overdueTasks.length, color: 'var(--chart-rose)' },
   ].filter((s) => s.value > 0);
 
   // Focus minutes per day (last 7 days)
@@ -229,7 +229,7 @@ export async function renderAnalyticsModule(container) {
     ? el('div', { className: 'filter-bar' }, [
         el('label', { className: 'form-label', textContent: 'From:' }),
         el('input', {
-          className: 'form-control',
+          className: 'form-control analytics-date-input',
           style: 'width:auto;',
           type: 'date',
           value: state.customStart,
@@ -237,7 +237,7 @@ export async function renderAnalyticsModule(container) {
         }),
         el('label', { className: 'form-label', textContent: 'To:' }),
         el('input', {
-          className: 'form-control',
+          className: 'form-control analytics-date-input',
           style: 'width:auto;',
           type: 'date',
           value: state.customEnd,
@@ -265,7 +265,7 @@ export async function renderAnalyticsModule(container) {
       el('a', { className: 'btn btn-ghost btn-sm', href: '#/study?tab=analytics', textContent: 'Open Study Analytics' }),
     ]),
     el('div', { className: 'card-body' }, [
-      el('div', { className: 'kpi-grid' }, [
+      el('div', { className: 'kpi-grid-3' }, [
         el('div', { className: 'kpi-card', style: 'cursor:default;' }, [
           el('div', { className: 'kpi-top' }, [el('span', { textContent: 'Study Hours (30d)' })]),
           el('div', { className: 'kpi-value', textContent: `${studyReport.totalStudyHours}h` }),

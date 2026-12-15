@@ -50,10 +50,12 @@ test('index.html implements 6-destination sidebar, 4-item mobile bottom nav, and
   assert.ok(html.includes('href="#/overview" class="nav-item" data-route="overview"'));
   assert.ok(html.includes('href="#/settings" class="nav-item" data-route="settings"'));
 
-  // 4-item mobile bottom nav: Home, Plan, Study, Menu
+  // 4-item mobile bottom nav: Home, Plan, Study, More (preserving data-mobile-dest="menu")
   for (const m of ['home', 'plan', 'study', 'menu']) {
     assert.ok(html.includes(`data-mobile-dest="${m}"`), `Missing mobile bottom nav destination ${m}`);
   }
+  assert.ok(html.includes('<span>More</span>'), 'Bottom nav More label should be visible');
+  assert.ok(!html.includes('class="dropdown-wrap desktop-only-control" id="topbar-account-wrap"'), 'Mobile profile avatar must not be hidden with desktop-only-control');
 
   // Every href="#/..." inside index.html targets a valid route
   const hrefRoutes = [...html.matchAll(/href="#\/([a-z0-9-]+)(?:\?[^"]*)?"/g)].map((m) => m[1]);
@@ -77,5 +79,9 @@ test('index.html implements 6-destination sidebar, 4-item mobile bottom nav, and
   }
 
   const navJs = fs.readFileSync(new URL('../js/ui/navigation.js', import.meta.url), 'utf8');
-  assert.ok(!navJs.includes('mobile-more-grid'), 'Mobile Menu should open simple drawer instead of complicated module grid');
+  assert.ok(navJs.includes('mobile-more-root'), 'More button should open organized #mobile-more-root launcher');
+  assert.ok(navJs.includes('closeMobileMoreSheet'), 'More launcher must support close-on-navigation');
+  for (const action of ['task', 'schedule', 'study-session', 'habit', 'event', 'note', 'goal', 'project']) {
+    assert.ok(navJs.includes(`id: '${action}'`), `Quick Add missing action ${action}`);
+  }
 });

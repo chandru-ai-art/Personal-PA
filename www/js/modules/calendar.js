@@ -122,6 +122,17 @@ export async function renderCalendarModule(container) {
         const items = getItemsForDate(c.dateStr, monthOccs, events, todos, schedules);
         return el('div', {
           className: `calendar-cell ${c.isCurrentMonth ? '' : 'other-month'} ${c.dateStr === today ? 'is-today' : ''} ${c.dateStr === selectedDate ? 'is-selected' : ''}`,
+          role: 'button',
+          tabIndex: 0,
+          'aria-label': `${c.dateStr}, ${items.length} item${items.length === 1 ? '' : 's'}`,
+          'aria-pressed': String(c.dateStr === selectedDate),
+          onKeyDown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              calState.selectedDate = c.dateStr;
+              rerender();
+            }
+          },
           onClick: (e) => {
             if (e.target.closest('button')) return;
             calState.selectedDate = c.dateStr;
@@ -159,11 +170,19 @@ export async function renderCalendarModule(container) {
       }),
     ]);
 
+    const selectedLabel = new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+
     const mobileAgendaEl = el('div', { className: 'calendar-mobile-agenda' }, [
       el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;' }, [
-        el('strong', { style: 'font-size:15px;color:var(--text-primary);', textContent: formatDateDisplay(selectedDate, 'YYYY-MM-DD') }),
-        el('div', { style: 'display:flex;gap:6px;' }, [
+        el('strong', { style: 'font-size:15px;color:var(--text-primary);', textContent: selectedLabel }),
+        el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' }, [
           el('button', { className: 'btn btn-secondary btn-xs', type: 'button', textContent: '+ Block', onClick: () => openScheduleModal(null, { defaultDate: selectedDate, onSaved: rerender }) }),
+          el('button', { className: 'btn btn-secondary btn-xs', type: 'button', textContent: '+ Event', onClick: () => openEventModal(null, { defaultDate: selectedDate, onSaved: rerender }) }),
           el('button', { className: 'btn btn-secondary btn-xs', type: 'button', textContent: '+ Task', onClick: () => openTodoModal(null, { defaultDate: selectedDate, onSaved: rerender }) }),
         ]),
       ]),

@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v11';
+const CACHE_NAME = 'personal-pa-shell-v16';
 
 const RELATIVE_ASSETS = [
   './',
@@ -13,6 +13,16 @@ const RELATIVE_ASSETS = [
   './assets/icons/logo.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
+  './assets/avatars/avatar-orbit.svg',
+  './assets/avatars/avatar-sprout.svg',
+  './assets/avatars/avatar-prism.svg',
+  './assets/avatars/avatar-horizon.svg',
+  './assets/avatars/avatar-owl.svg',
+  './assets/avatars/avatar-compass.svg',
+  './assets/nami/nami-avatar.svg',
+  './assets/illustrations/study-focus.webp',
+  './assets/illustrations/productivity-overview.webp',
+  './assets/illustrations/achievement-trophy.webp',
   './assets/fonts/fira-sans-400.woff2',
   './assets/fonts/fira-sans-500.woff2',
   './assets/fonts/fira-sans-600.woff2',
@@ -44,6 +54,7 @@ const RELATIVE_ASSETS = [
   './js/cloud/sync-manager.js',
   './js/services/sheets-service.js',
   './js/services/excel-service.js',
+  './js/services/home-summary.js',
   './js/services/study-service.js',
   './js/services/study-analytics-service.js',
   './js/services/study-timer-engine.js',
@@ -67,6 +78,7 @@ const RELATIVE_ASSETS = [
   './js/modules/search.js',
   './js/modules/settings.js',
   './js/modules/study.js',
+  './js/modules/study/study-activity.js',
   './js/modules/study/study-analytics.js',
   './js/modules/study/study-dashboard.js',
   './js/modules/study/study-subjects.js',
@@ -77,11 +89,14 @@ const RELATIVE_ASSETS = [
   './js/modules/time-tracker.js',
   './js/modules/timetable.js',
   './js/modules/todos.js',
+  './js/ui/avatars.js',
   './js/ui/charts.js',
   './js/ui/components.js',
   './js/ui/dialogs.js',
   './js/ui/effects.js',
   './js/ui/icons.js',
+  './js/ui/illustrations.js',
+  './js/ui/nami.js',
   './js/ui/navigation.js',
   './js/ui/theme.js',
   './js/ui/toast.js',

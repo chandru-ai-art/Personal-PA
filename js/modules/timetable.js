@@ -602,6 +602,7 @@ export async function renderTimetableModule(container, params = {}) {
           return el('button', {
             type: 'button',
             className: `tt-day-pill ${d === ttState.selectedDate ? 'active' : ''} ${d === today ? 'is-today' : ''}`,
+            'aria-pressed': String(d === ttState.selectedDate),
             onClick: () => {
               ttState.selectedDate = d;
               rerender();

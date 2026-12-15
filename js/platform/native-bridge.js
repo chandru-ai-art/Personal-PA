@@ -28,7 +28,7 @@ export async function initNativeShell({ onBackButton } = {}) {
       try {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
         await StatusBar.setStyle({ style: isDark ? 'DARK' : 'LIGHT' });
-        await StatusBar.setBackgroundColor({ color: isDark ? '#0C0F14' : '#F6F7F9' });
+        await StatusBar.setBackgroundColor({ color: isDark ? '#0B1120' : '#F6F7FB' });
       } catch {
         // ignore if unsupported
       }
@@ -87,4 +87,24 @@ export async function openExternalUrl(url) {
   }
   window.open(url, '_blank', 'noopener,noreferrer');
   return true;
+}
+
+export async function triggerHaptic(style = 'LIGHT') {
+  if (!isNativePlatform()) return false;
+  const Haptics = getPlugin('Haptics');
+  if (!Haptics) return false;
+  try {
+    if (style === 'SUCCESS' || style === 'WARNING' || style === 'ERROR') {
+      if (typeof Haptics.notification === 'function') {
+        await Haptics.notification({ type: style });
+        return true;
+      }
+    } else if (typeof Haptics.impact === 'function') {
+      await Haptics.impact({ style });
+      return true;
+    }
+  } catch {
+    // ignore unsupported haptic calls
+  }
+  return false;
 }

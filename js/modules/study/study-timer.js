@@ -24,6 +24,119 @@ const configState = {
   cycles: null,
 };
 
+export function validateTimerSetupConfig(cfg = {}) {
+  const mode = cfg.mode || 'pomodoro';
+  if (mode === 'countdown') {
+    const cd = Number(cfg.countdownMinutes);
+    if (!Number.isFinite(cd) || cd < 1 || cd > 720) {
+      return { valid: false, error: 'Countdown duration must be between 1 and 720 minutes.' };
+    }
+  } else if (mode === 'pomodoro') {
+    const focus = Number(cfg.focusMinutes);
+    const shortB = Number(cfg.shortBreakMinutes);
+    const longB = Number(cfg.longBreakMinutes);
+    const cycles = Number(cfg.cycles);
+    if (!Number.isFinite(focus) || focus < 5 || focus > 180) {
+      return { valid: false, error: 'Focus block must be between 5 and 180 minutes.' };
+    }
+    if (!Number.isFinite(shortB) || shortB < 1 || shortB > 60) {
+      return { valid: false, error: 'Short break must be between 1 and 60 minutes.' };
+    }
+    if (!Number.isFinite(longB) || longB < 5 || longB > 90) {
+      return { valid: false, error: 'Long break must be between 5 and 90 minutes.' };
+    }
+    if (!Number.isFinite(cycles) || cycles < 1 || cycles > 10) {
+      return { valid: false, error: 'Cycles before long break must be between 1 and 10.' };
+    }
+  }
+  return { valid: true, error: '' };
+}
+
+function openTimerContextModal(timer, { subjects, topics, onUpdated }) {
+  const titleInput = el('input', {
+    className: 'form-control',
+    id: 'timer-ctx-title',
+    type: 'text',
+    value: timer.title || 'Study Focus Session',
+    required: true,
+  });
+  const subjSelect = buildSelect(
+    'timer-ctx-subj',
+    [{ value: '', label: 'General Study' }, ...subjects.map((s) => ({ value: s.id, label: s.title }))],
+    timer.subjectId || ''
+  );
+  const topicSelect = el('select', { className: 'form-select', id: 'timer-ctx-topic' });
+  const fillTopics = (sid, selected) => {
+    const list = sid ? topics.filter((t) => t.subjectId === sid) : topics;
+    topicSelect.replaceChildren(
+      el('option', { value: '', textContent: 'No specific topic' }),
+      ...list.map((t) => el('option', { value: t.id, textContent: t.title }))
+    );
+    topicSelect.value = list.some((t) => t.id === selected) ? selected : '';
+  };
+  fillTopics(subjSelect.value, timer.topicId || '');
+  subjSelect.addEventListener('change', () => fillTopics(subjSelect.value, ''));
+
+  const notesInput = el('textarea', {
+    className: 'form-textarea',
+    id: 'timer-ctx-notes',
+    placeholder: 'Session notes...',
+  });
+  notesInput.value = timer.notes || '';
+  const errorBox = el('div', { className: 'form-error', hidden: true });
+
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
+    formField({ label: 'Session Title *', id: 'timer-ctx-title', inputEl: titleInput, full: true }),
+    formField({ label: 'Subject', id: 'timer-ctx-subj', inputEl: subjSelect }),
+    formField({ label: 'Topic', id: 'timer-ctx-topic', inputEl: topicSelect }),
+    formField({ label: 'Notes', id: 'timer-ctx-notes', inputEl: notesInput, full: true }),
+    el('div', { className: 'form-group full' }, [errorBox]),
+  ]);
+
+  const saveBtn = el('button', {
+    type: 'button',
+    className: 'btn btn-primary',
+    textContent: 'Save Details',
+    onClick: async () => {
+      try {
+        errorBox.hidden = true;
+        const nextTitle = titleInput.value.trim();
+        if (!nextTitle) {
+          errorBox.textContent = 'Session title is required.';
+          errorBox.hidden = false;
+          return;
+        }
+        await studyTimerEngine.updateContext({
+          title: nextTitle,
+          subjectId: subjSelect.value,
+          topicId: topicSelect.value,
+          notes: notesInput.value,
+        });
+        closeDialog();
+        showToast({ title: 'Session details updated', type: 'success' });
+        if (onUpdated) onUpdated();
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.hidden = false;
+      }
+    },
+  });
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveBtn.click();
+  });
+
+  openModal({
+    title: 'Edit Active Session Details',
+    content: form,
+    footerButtons: [
+      el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Cancel', onClick: closeDialog }),
+      saveBtn,
+    ],
+  });
+}
+
 function openManualCorrectionModal(timer, { subjects, topics, onSaved }) {
   const metrics = getTimerMetrics(timer, Date.now());
   const defaultMins = Math.max(1, Math.round(metrics.currentBlockProductiveSeconds / 60));
@@ -67,7 +180,7 @@ function openManualCorrectionModal(timer, { subjects, topics, onSaved }) {
   notesInput.value = timer.notes || '';
   const errorBox = el('div', { className: 'form-error', hidden: true });
 
-  const form = el('form', { className: 'form-grid' }, [
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
     formField({ label: 'Session Title *', id: 'timer-corr-title', inputEl: titleInput, full: true }),
     formField({ label: 'Subject', id: 'timer-corr-subj', inputEl: subjSelect }),
     formField({ label: 'Topic', id: 'timer-corr-topic', inputEl: topicSelect }),
@@ -89,14 +202,21 @@ function openManualCorrectionModal(timer, { subjects, topics, onSaved }) {
     onClick: async () => {
       try {
         errorBox.hidden = true;
-        const mins = Number(minsInput.value || 0);
-        if (!Number.isFinite(mins) || mins < 1) {
-          errorBox.textContent = 'Duration must be at least 1 minute.';
+        const cleanTitle = titleInput.value.trim();
+        if (!cleanTitle) {
+          errorBox.textContent = 'Session title is required.';
+          errorBox.hidden = false;
+          return;
+        }
+        const rawMins = minsInput.value.trim();
+        const mins = rawMins === '' ? NaN : Number(rawMins);
+        if (!Number.isFinite(mins) || mins < 1 || mins > 1440) {
+          errorBox.textContent = 'Duration must be between 1 and 1,440 minutes.';
           errorBox.hidden = false;
           return;
         }
         const saved = await studyTimerEngine.stopAndSave({
-          title: titleInput.value.trim() || timer.title,
+          title: cleanTitle,
           subjectId: subjSelect.value,
           topicId: topicSelect.value,
           durationSeconds: Math.round(mins * 60),
@@ -126,7 +246,7 @@ function openManualCorrectionModal(timer, { subjects, topics, onSaved }) {
   openModal({
     title: 'Stop & Adjust Study Session',
     content: form,
-    footer: [
+    footerButtons: [
       el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Back to Timer', onClick: closeDialog }),
       saveBtn,
     ],
@@ -216,9 +336,16 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       configState.topicId = topicSelect.value;
     });
 
+    const setupErrorBox = el('div', { className: 'form-error', hidden: true });
+    let cdInput = null;
+    let fIn = null;
+    let sIn = null;
+    let lIn = null;
+    let cIn = null;
+
     const durationFields = el('div', { className: 'study-timer-config-row' });
     if (configState.mode === 'countdown') {
-      const cdInput = el('input', {
+      cdInput = el('input', {
         className: 'form-control study-target-input',
         id: 'st-cd-mins',
         type: 'number',
@@ -228,7 +355,8 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
         'aria-label': 'Countdown minutes',
       });
       cdInput.addEventListener('input', () => {
-        configState.countdownMinutes = Number(cdInput.value || 25);
+        const raw = cdInput.value.trim();
+        configState.countdownMinutes = raw === '' ? NaN : Number(raw);
       });
       const presets = [15, 25, 45, 60, 90].map((m) =>
         el('button', {
@@ -248,14 +376,14 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
         ...presets
       );
     } else if (configState.mode === 'pomodoro') {
-      const fIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-focus', type: 'number', min: '5', max: '180', value: String(focusDefault) });
-      const sIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-short', type: 'number', min: '1', max: '60', value: String(shortDefault) });
-      const lIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-long', type: 'number', min: '5', max: '90', value: String(longDefault) });
-      const cIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-cycles', type: 'number', min: '1', max: '10', value: String(cyclesDefault) });
-      fIn.addEventListener('input', () => { configState.focusMinutes = Number(fIn.value || 25); });
-      sIn.addEventListener('input', () => { configState.shortBreakMinutes = Number(sIn.value || 5); });
-      lIn.addEventListener('input', () => { configState.longBreakMinutes = Number(lIn.value || 15); });
-      cIn.addEventListener('input', () => { configState.cycles = Number(cIn.value || 4); });
+      fIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-focus', type: 'number', min: '5', max: '180', value: String(focusDefault) });
+      sIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-short', type: 'number', min: '1', max: '60', value: String(shortDefault) });
+      lIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-long', type: 'number', min: '5', max: '90', value: String(longDefault) });
+      cIn = el('input', { className: 'form-control study-mini-num', id: 'st-pomo-cycles', type: 'number', min: '1', max: '10', value: String(cyclesDefault) });
+      fIn.addEventListener('input', () => { configState.focusMinutes = fIn.value.trim() === '' ? NaN : Number(fIn.value); });
+      sIn.addEventListener('input', () => { configState.shortBreakMinutes = sIn.value.trim() === '' ? NaN : Number(sIn.value); });
+      lIn.addEventListener('input', () => { configState.longBreakMinutes = lIn.value.trim() === '' ? NaN : Number(lIn.value); });
+      cIn.addEventListener('input', () => { configState.cycles = cIn.value.trim() === '' ? NaN : Number(cIn.value); });
       durationFields.append(
         el('div', { className: 'study-inline-field' }, [el('label', { for: 'st-pomo-focus', textContent: 'Focus (m)' }), fIn]),
         el('div', { className: 'study-inline-field' }, [el('label', { for: 'st-pomo-short', textContent: 'Short Break (m)' }), sIn]),
@@ -272,22 +400,52 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       type: 'button',
       className: 'btn btn-primary',
       onClick: async () => {
+        setupErrorBox.hidden = true;
+        const cdMins = cdInput ? (cdInput.value.trim() === '' ? NaN : Number(cdInput.value)) : Number(configState.countdownMinutes);
+        const fMins = fIn ? (fIn.value.trim() === '' ? NaN : Number(fIn.value)) : Number(configState.focusMinutes ?? focusDefault);
+        const sMins = sIn ? (sIn.value.trim() === '' ? NaN : Number(sIn.value)) : Number(configState.shortBreakMinutes ?? shortDefault);
+        const lMins = lIn ? (lIn.value.trim() === '' ? NaN : Number(lIn.value)) : Number(configState.longBreakMinutes ?? longDefault);
+        const cyc = cIn ? (cIn.value.trim() === '' ? NaN : Number(cIn.value)) : Number(configState.cycles ?? cyclesDefault);
+
+        const check = validateTimerSetupConfig({
+          mode: configState.mode,
+          countdownMinutes: cdMins,
+          focusMinutes: fMins,
+          shortBreakMinutes: sMins,
+          longBreakMinutes: lMins,
+          cycles: cyc,
+        });
+        if (!check.valid) {
+          setupErrorBox.textContent = check.error;
+          setupErrorBox.hidden = false;
+          return;
+        }
+
         const subj = subjectMap.get(configState.subjectId);
         const topic = topicMap.get(configState.topicId);
         const autoTitle = configState.title.trim() || topic?.title || subj?.title || 'Study Focus Session';
-        await studyTimerEngine.start({
-          mode: configState.mode,
-          title: autoTitle,
-          subjectId: configState.subjectId,
-          topicId: configState.topicId,
-          targetSeconds: Math.max(1, Number(configState.countdownMinutes || 25)) * 60,
-          focusSeconds: Math.max(5, Number(configState.focusMinutes ?? focusDefault)) * 60,
-          shortBreakSeconds: Math.max(1, Number(configState.shortBreakMinutes ?? shortDefault)) * 60,
-          longBreakSeconds: Math.max(5, Number(configState.longBreakMinutes ?? longDefault)) * 60,
-          sessionsBeforeLongBreak: Math.max(1, Number(configState.cycles ?? cyclesDefault)),
-        });
-        showToast({ title: 'Study timer started', message: autoTitle, type: 'success' });
-        mount();
+        try {
+          await studyTimerEngine.start({
+            mode: configState.mode,
+            title: autoTitle,
+            subjectId: configState.subjectId,
+            topicId: configState.topicId,
+            targetSeconds: Math.round(cdMins) * 60,
+            focusSeconds: Math.round(fMins) * 60,
+            shortBreakSeconds: Math.round(sMins) * 60,
+            longBreakSeconds: Math.round(lMins) * 60,
+            sessionsBeforeLongBreak: Math.round(cyc),
+          });
+          showToast({ title: 'Study timer started', message: autoTitle, type: 'success' });
+          if (typeof window !== 'undefined' && window.Capacitor?.Plugins?.Haptics?.impact) {
+            window.Capacitor.Plugins.Haptics.impact({ style: 'MEDIUM' }).catch(() => {});
+          }
+          mount();
+        } catch (err) {
+          setupErrorBox.textContent = err.message;
+          setupErrorBox.hidden = false;
+          showToast({ title: 'Could not start timer', message: err.message, type: 'error' });
+        }
       },
     }, [createIcon('play', 15), document.createTextNode(' Start Session')]);
 
@@ -297,7 +455,6 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
           el('h3', { textContent: 'Focus & Study Timer' }),
           el('p', { className: 'study-muted-sub', textContent: 'Timestamp-accurate timer with automatic restart recovery & separate break tracking.' }),
         ]),
-        startBtn,
       ]),
       modePills,
       el('div', { className: 'form-grid study-timer-form-grid' }, [
@@ -306,6 +463,8 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
         formField({ label: 'Topic (Optional)', id: 'st-setup-topic', inputEl: topicSelect }),
       ]),
       durationFields,
+      setupErrorBox,
+      el('div', { className: 'study-timer-actions' }, [startBtn]),
     ]);
 
     host.replaceChildren(card);
@@ -354,12 +513,16 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       type: 'button',
       className: 'btn btn-secondary',
       onClick: async () => {
-        if (studyTimerEngine.timer?.status === 'running') {
-          await studyTimerEngine.pause();
-        } else {
-          await studyTimerEngine.resume();
+        try {
+          if (studyTimerEngine.timer?.status === 'running') {
+            await studyTimerEngine.pause();
+          } else {
+            await studyTimerEngine.resume();
+          }
+          mount();
+        } catch (err) {
+          showToast({ title: 'Timer action failed', message: err.message, type: 'error' });
         }
-        mount();
       },
     }, [
       createIcon(timer.status === 'running' ? 'pause' : 'play', 15),
@@ -372,8 +535,12 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
           className: 'btn btn-secondary',
           textContent: 'Skip Break -> Focus',
           onClick: async () => {
-            await studyTimerEngine.skipBreak();
-            mount();
+            try {
+              await studyTimerEngine.skipBreak();
+              mount();
+            } catch (err) {
+              showToast({ title: 'Could not skip break', message: err.message, type: 'error' });
+            }
           },
         })
       : null;
@@ -382,18 +549,22 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       type: 'button',
       className: 'btn btn-primary',
       onClick: async () => {
-        const saved = await studyTimerEngine.stopAndSave();
-        if (saved) {
-          showToast({
-            title: 'Study session saved',
-            message: `${saved.title} (${formatDurationShort(saved.durationSeconds)})`,
-            type: 'success',
-          });
-        } else {
-          showToast({ title: 'Timer stopped', message: 'Completed focus blocks remain saved.', type: 'info' });
+        try {
+          const saved = await studyTimerEngine.stopAndSave();
+          if (saved) {
+            showToast({
+              title: 'Study session saved',
+              message: `${saved.title} (${formatDurationShort(saved.durationSeconds)})`,
+              type: 'success',
+            });
+          } else {
+            showToast({ title: 'Timer stopped', message: 'Completed focus blocks remain saved.', type: 'info' });
+          }
+          if (onSessionSaved) onSessionSaved();
+          else mount();
+        } catch (err) {
+          showToast({ title: 'Could not save session', message: err.message, type: 'error' });
         }
-        if (onSessionSaved) onSessionSaved();
-        else mount();
       },
     }, [createIcon('square', 14), document.createTextNode(' Stop & Save')]);
 
@@ -411,6 +582,16 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       }),
     });
 
+    const editDetailsBtn = el('button', {
+      type: 'button',
+      className: 'btn btn-ghost',
+      onClick: () => openTimerContextModal(studyTimerEngine.timer || timer, {
+        subjects,
+        topics,
+        onUpdated: () => mount(),
+      }),
+    }, [createIcon('edit', 14), document.createTextNode(' Edit Details')]);
+
     const discardBtn = el('button', {
       type: 'button',
       className: 'btn btn-ghost',
@@ -423,8 +604,13 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
           danger: true,
         });
         if (!ok) return;
-        await studyTimerEngine.discard();
-        mount();
+        try {
+          await studyTimerEngine.discard();
+          showToast({ title: 'Timer discarded', type: 'info' });
+          mount();
+        } catch (err) {
+          showToast({ title: 'Discard failed', message: err.message, type: 'error' });
+        }
       },
     });
 
@@ -432,7 +618,7 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
       el('div', { className: 'study-timer-top' }, [
         el('div', {}, [
           el('div', { className: 'study-topic-title-line' }, [
-            subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || '#6366F1'}` }) : null,
+            subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || 'var(--accent-primary)'}` }) : null,
             el('h3', { textContent: timer.title }),
             phaseBadge,
             statusBadge,
@@ -455,6 +641,7 @@ export function renderStudyTimerWidget(host, data, { onSessionSaved } = {}) {
         skipBreakBtn,
         stopSaveBtn,
         adjustBtn,
+        editDetailsBtn,
         discardBtn,
       ].filter(Boolean)),
     ]);

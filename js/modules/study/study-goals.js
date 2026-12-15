@@ -11,6 +11,27 @@ import { buildSelect, emptyState, formField } from '../../ui/components.js';
 import { closeDialog, confirmDialog, openModal } from '../../ui/dialogs.js';
 import { showToast } from '../../ui/toast.js';
 
+export function validateStudyGoalInput(payload) {
+  const title = String(payload?.title || '').trim();
+  if (!title) {
+    return { valid: false, error: 'Goal title is required.' };
+  }
+  const targetMinutes = Number(payload?.targetMinutes);
+  if (!Number.isFinite(targetMinutes) || targetMinutes < 10 || targetMinutes > 10080) {
+    return { valid: false, error: 'Target minutes must be between 10 and 10,080.' };
+  }
+  return { valid: true, error: '' };
+}
+
+export function validateDailyTargetMinutes(value) {
+  const raw = String(value ?? '').trim();
+  const mins = raw === '' ? NaN : Number(raw);
+  if (!Number.isFinite(mins) || mins < 10 || mins > 1440) {
+    return { valid: false, error: 'Daily study target must be between 10 and 1,440 minutes.' };
+  }
+  return { valid: true, minutes: Math.round(mins), error: '' };
+}
+
 export async function openStudyGoalModal(existing = null, { subjects = [], onSaved = null } = {}) {
   const titleInput = el('input', {
     className: 'form-control',
@@ -47,7 +68,7 @@ export async function openStudyGoalModal(existing = null, { subjects = [], onSav
   descInput.value = existing?.description || '';
   const errorBox = el('div', { className: 'form-error', hidden: true });
 
-  const form = el('form', { className: 'form-grid' }, [
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
     formField({ label: 'Goal Title *', id: 'study-goal-title', inputEl: titleInput, full: true }),
     formField({ label: 'Subject (Optional)', id: 'study-goal-subj', inputEl: subjSelect }),
     formField({ label: 'Period', id: 'study-goal-period', inputEl: periodSelect }),
@@ -64,22 +85,29 @@ export async function openStudyGoalModal(existing = null, { subjects = [], onSav
     onClick: async () => {
       try {
         errorBox.hidden = true;
+        const rawTarget = targetInput.value.trim();
         const payload = {
           title: titleInput.value.trim(),
           subjectId: subjSelect.value,
           period: periodSelect.value,
-          targetMinutes: Number(targetInput.value || 60),
+          targetMinutes: rawTarget === '' ? NaN : Number(rawTarget),
           currentMinutes: existing?.currentMinutes || 0,
           streakDays: existing?.streakDays || 0,
           status: statusSelect.value,
           description: descInput.value,
         };
+        const check = validateStudyGoalInput(payload);
+        if (!check.valid) {
+          errorBox.textContent = check.error;
+          errorBox.hidden = false;
+          return;
+        }
         if (existing) {
           await storage.update(COLLECTIONS.STUDY_GOALS, existing.id, payload);
-          showToast({ title: 'Study goal updated', type: 'success' });
+          showToast({ title: 'Study goal updated', message: payload.title, type: 'success' });
         } else {
           await storage.create(COLLECTIONS.STUDY_GOALS, payload);
-          showToast({ title: 'Study goal created', type: 'success' });
+          showToast({ title: 'Study goal created', message: payload.title, type: 'success' });
         }
         closeDialog();
         if (onSaved) onSaved();
@@ -98,7 +126,7 @@ export async function openStudyGoalModal(existing = null, { subjects = [], onSav
   openModal({
     title: existing ? 'Edit Study Goal' : 'New Study Goal',
     content: form,
-    footer: [
+    footerButtons: [
       el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Cancel', onClick: closeDialog }),
       submitBtn,
     ],
@@ -124,9 +152,19 @@ export function renderGoalsView(container, data, rerender) {
     className: 'btn btn-primary btn-sm',
     textContent: 'Update Target',
     onClick: async () => {
-      await studyService.updateStudySettings({ dailyTargetMinutes: Number(targetInput.value || 120) });
-      showToast({ title: 'Daily target updated', message: `${targetInput.value} minutes/day`, type: 'success' });
-      rerender();
+      const check = validateDailyTargetMinutes(targetInput.value);
+      if (!check.valid) {
+        showToast({ title: 'Invalid target', message: check.error, type: 'error' });
+        targetInput.focus();
+        return;
+      }
+      try {
+        const updated = await studyService.updateStudySettings({ dailyTargetMinutes: check.minutes });
+        showToast({ title: 'Daily target updated', message: `${updated.dailyTargetMinutes} minutes/day`, type: 'success' });
+        rerender();
+      } catch (err) {
+        showToast({ title: 'Update failed', message: err.message, type: 'error' });
+      }
     },
   });
 
@@ -136,9 +174,13 @@ export function renderGoalsView(container, data, rerender) {
       className: `btn btn-ghost btn-sm${Number(settings.dailyTargetMinutes) === mins ? ' active' : ''}`,
       textContent: `${mins / 60}h`,
       onClick: async () => {
-        await studyService.updateStudySettings({ dailyTargetMinutes: mins });
-        showToast({ title: 'Daily target updated', message: `${mins} minutes/day`, type: 'success' });
-        rerender();
+        try {
+          const updated = await studyService.updateStudySettings({ dailyTargetMinutes: mins });
+          showToast({ title: 'Daily target updated', message: `${updated.dailyTargetMinutes} minutes/day`, type: 'success' });
+          rerender();
+        } catch (err) {
+          showToast({ title: 'Update failed', message: err.message, type: 'error' });
+        }
       },
     })
   );
@@ -187,9 +229,9 @@ export function renderGoalsView(container, data, rerender) {
   if (goals.length === 0) {
     goalsList.appendChild(
       emptyState({
-        iconName: 'target',
+        icon: 'target',
         title: 'No custom study goals yet',
-        message: 'Create daily or weekly goals linked to specific subjects or overall study time.',
+        description: 'Create daily or weekly goals linked to specific subjects or overall study time.',
         actionLabel: 'Create Goal',
         onAction: () => openStudyGoalModal(null, { subjects, onSaved: rerender }),
       })
@@ -197,12 +239,14 @@ export function renderGoalsView(container, data, rerender) {
   } else {
     for (const g of goals) {
       const subj = g.subjectId ? subjectMap.get(g.subjectId) : null;
+      const statusBadgeClass = g.status === 'Completed' ? 'badge-success' : g.status === 'Paused' ? 'badge-warning' : 'badge-accent';
       const card = el('article', { className: 'card study-goal-card' }, [
         el('div', { className: 'study-subject-card-top' }, [
           el('div', {}, [
             el('h4', { className: 'record-title', textContent: g.title }),
             el('div', { className: 'record-meta' }, [
               el('span', { className: 'badge badge-info', textContent: g.period === 'weekly' ? 'Weekly' : 'Daily' }),
+              el('span', { className: `badge ${statusBadgeClass}`, textContent: g.status || 'Active' }),
               subj ? el('span', { className: 'badge badge-neutral', textContent: subj.title }) : null,
               el('span', { textContent: `${g.computedMinutes} / ${g.targetMinutes} min (${g.progressPercent}%)` }),
             ].filter(Boolean)),
@@ -226,9 +270,13 @@ export function renderGoalsView(container, data, rerender) {
                   danger: true,
                 });
                 if (!ok) return;
-                await storage.delete(COLLECTIONS.STUDY_GOALS, g.id);
-                showToast({ title: 'Study goal deleted', type: 'info' });
-                rerender();
+                try {
+                  await storage.remove(COLLECTIONS.STUDY_GOALS, g.id);
+                  showToast({ title: 'Study goal deleted', message: g.title, type: 'info' });
+                  rerender();
+                } catch (err) {
+                  showToast({ title: 'Delete failed', message: err.message, type: 'error' });
+                }
               },
             }, [createIcon('trash', 14)]),
           ]),

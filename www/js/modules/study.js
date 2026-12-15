@@ -4,11 +4,13 @@
  */
 import { studyService } from '../services/study-service.js';
 import { studyTimerEngine } from '../services/study-timer-engine.js';
+import { router } from '../router.js';
 import { el } from '../utils/helpers.js';
 import { createIcon } from '../ui/icons.js';
 import { renderStudyDashboardView } from './study/study-dashboard.js';
 import { openSubjectModal, renderSubjectsView } from './study/study-subjects.js';
 import { renderGoalsView } from './study/study-goals.js';
+import { renderStudyActivityView } from './study/study-activity.js';
 import { openStudySessionModal, renderHistoryView } from './study/study-history.js';
 import { renderStudyAnalyticsView } from './study/study-analytics.js';
 import { renderStudySettingsView } from './study/study-settings.js';
@@ -17,6 +19,7 @@ const TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: 'layoutDashboard' },
   { id: 'subjects', label: 'Subjects & Topics', icon: 'bookOpen' },
   { id: 'goals', label: 'Targets & Goals', icon: 'target' },
+  { id: 'activity', label: 'Activity', icon: 'cloud' },
   { id: 'history', label: 'Study History', icon: 'clock' },
   { id: 'analytics', label: 'Analytics', icon: 'barChart3' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -29,22 +32,28 @@ const viewState = {
 const TAB_ALIASES = {
   focus: 'dashboard',
   learning: 'subjects',
-  activity: 'analytics',
   insights: 'analytics',
 };
 
+export function resolveStudyTab(rawTab) {
+  if (!rawTab) return null;
+  const normalized = TAB_ALIASES[rawTab] || rawTab;
+  return TABS.some((t) => t.id === normalized) ? normalized : null;
+}
+
 export async function renderStudyModule(container, params = {}) {
   await studyTimerEngine.init();
-  const normalizedTab = TAB_ALIASES[params.tab] || params.tab;
-  if (normalizedTab && TABS.some((t) => t.id === normalizedTab)) {
-    viewState.tab = normalizedTab;
+  const resolvedTab = resolveStudyTab(params.tab);
+  if (resolvedTab) {
+    viewState.tab = resolvedTab;
   }
 
   const data = await studyService.getDashboardData();
-  const rerender = () => renderStudyModule(container);
+  const rerender = () => renderStudyModule(container, { tab: viewState.tab });
   const switchTab = (tabId) => {
-    viewState.tab = tabId;
-    rerender();
+    const targetTab = resolveStudyTab(tabId) || 'dashboard';
+    viewState.tab = targetTab;
+    router.navigate('study', { tab: targetTab });
   };
 
   const header = el('div', { className: 'module-header' }, [
@@ -56,7 +65,7 @@ export async function renderStudyModule(container, params = {}) {
       el('button', {
         type: 'button',
         className: 'btn btn-secondary btn-sm',
-        onClick: () => openSubjectModal(null, { onSaved: rerender }),
+        onClick: () => openSubjectModal(null, { subjects: data.subjects, onSaved: rerender }),
       }, [createIcon('plus', 14), document.createTextNode(' Subject')]),
       el('button', {
         type: 'button',
@@ -122,6 +131,8 @@ export async function renderStudyModule(container, params = {}) {
     renderSubjectsView(panel, data, rerender);
   } else if (viewState.tab === 'goals') {
     renderGoalsView(panel, data, rerender);
+  } else if (viewState.tab === 'activity') {
+    await renderStudyActivityView(panel, data, rerender);
   } else if (viewState.tab === 'history') {
     renderHistoryView(panel, data, rerender);
   } else if (viewState.tab === 'analytics') {

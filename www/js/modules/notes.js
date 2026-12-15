@@ -186,18 +186,18 @@ export async function renderNotesModule(container) {
       }),
     ]);
   } else {
-    const saveStatus = el('span', { style: 'font-size:11px;color:var(--text-muted);', textContent: `Saved ${formatRelativeTime(activeNote.updatedAt)}` });
-    const titleInput = el('input', { className: 'note-title-input', type: 'text', value: activeNote.title, placeholder: 'Note title' });
+    const saveStatus = el('span', { className: 'note-save-status', textContent: `Saved ${formatRelativeTime(activeNote.updatedAt)}` });
+    const titleInput = el('input', { className: 'note-title-input', type: 'text', value: activeNote.title, placeholder: 'Note title', 'aria-label': 'Note title' });
     const catSelect = buildSelect('editor-note-cat', NOTE_CATEGORIES, activeNote.category);
-    catSelect.style.width = 'auto';
+    catSelect.classList.add('note-meta-select');
     const tagsInput = el('input', {
-      className: 'form-control',
-      style: 'max-width:260px;padding:4px 10px;font-size:var(--text-xs);',
+      className: 'form-control note-tags-input',
       type: 'text',
       value: (activeNote.tags || []).join(', '),
       placeholder: 'Tags (comma separated)',
+      'aria-label': 'Note tags',
     });
-    const bodyArea = el('textarea', { className: 'note-body-textarea', placeholder: 'Start writing...' });
+    const bodyArea = el('textarea', { className: 'note-body-textarea', placeholder: 'Start writing...', 'aria-label': 'Note content' });
     bodyArea.value = activeNote.content || '';
 
     const persistDraft = debounce(async () => {
@@ -233,20 +233,16 @@ export async function renderNotesModule(container) {
     });
 
     editorCard = el('div', { className: 'note-editor-card' }, [
-      el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border-subtle);padding-bottom:12px;' }, [
-        el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;' }, [
-          el('button', {
-            className: 'btn btn-secondary btn-xs notes-mobile-back',
-            type: 'button',
-            onClick: () => {
-              state.mobileOpen = false;
-              rerender();
-            },
-          }, [createIcon('chevronLeft', 15), 'All Notes']),
-          catSelect,
-          tagsInput,
-        ]),
-        el('div', { style: 'display:flex;align-items:center;gap:8px;' }, [
+      el('div', { className: 'note-editor-toolbar' }, [
+        el('button', {
+          className: 'btn btn-secondary btn-xs notes-mobile-back',
+          type: 'button',
+          onClick: () => {
+            state.mobileOpen = false;
+            rerender();
+          },
+        }, [createIcon('chevronLeft', 15), 'All Notes']),
+        el('div', { className: 'note-editor-actions' }, [
           saveStatus,
           el('button', {
             className: `btn btn-xs ${activeNote.pinned ? 'btn-primary' : 'btn-secondary'}`,
@@ -260,6 +256,7 @@ export async function renderNotesModule(container) {
             className: 'icon-btn',
             type: 'button',
             title: 'Delete note',
+            'aria-label': 'Delete note',
             onClick: async () => {
               const ok = await confirmDialog({
                 title: 'Delete Note',
@@ -270,6 +267,7 @@ export async function renderNotesModule(container) {
               if (ok) {
                 await storage.remove(COLLECTIONS.NOTES, activeNote.id);
                 state.selectedId = null;
+                state.mobileOpen = false;
                 showToast({ title: 'Note deleted', type: 'info' });
                 rerender();
               }
@@ -277,10 +275,14 @@ export async function renderNotesModule(container) {
           }, createIcon('trash', 15)),
         ]),
       ]),
+      el('div', { className: 'note-editor-meta' }, [catSelect, tagsInput]),
       titleInput,
       bodyArea,
     ]);
   }
+
+  const isMobileEditing = Boolean(state.mobileOpen && activeNote);
+  container.classList.toggle('notes-mobile-editing', isMobileEditing);
 
   container.replaceChildren(
     el('div', { className: 'module-header' }, [
@@ -296,7 +298,7 @@ export async function renderNotesModule(container) {
         }, [createIcon('plus', 15), 'New Note']),
       ]),
     ]),
-    el('div', { className: 'filter-bar' }, [
+    el('div', { className: 'filter-bar notes-filter-bar' }, [
       el('div', { className: 'filter-search' }, [
         el('span', { className: 'filter-search-icon' }, createIcon('search', 15)),
         searchInput,
@@ -304,6 +306,6 @@ export async function renderNotesModule(container) {
       catFilter,
       sortSelect,
     ]),
-    el('div', { className: `notes-layout ${state.mobileOpen && activeNote ? 'has-selection' : ''}` }, [sidebarList, editorCard])
+    el('div', { className: `notes-layout ${isMobileEditing ? 'has-selection' : ''}` }, [sidebarList, editorCard])
   );
 }

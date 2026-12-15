@@ -9,6 +9,25 @@ import { formField } from '../../ui/components.js';
 import { confirmDialog } from '../../ui/dialogs.js';
 import { showToast } from '../../ui/toast.js';
 
+export function validateStudySettingsInput(values = {}) {
+  const rules = [
+    ['dailyTargetMinutes', 'Daily target', 10, 1440],
+    ['weeklyTargetMinutes', 'Weekly target', 30, 10080],
+    ['focusDurationMinutes', 'Focus duration', 5, 180],
+    ['shortBreakMinutes', 'Short break', 1, 60],
+    ['longBreakMinutes', 'Long break', 5, 90],
+    ['sessionsBeforeLongBreak', 'Sessions before long break', 1, 10],
+  ];
+  for (const [key, label, min, max] of rules) {
+    const raw = values[key];
+    const num = raw === '' || raw === null || raw === undefined ? NaN : Number(raw);
+    if (!Number.isFinite(num) || num < min || num > max) {
+      return { valid: false, error: `${label} must be between ${min} and ${max}.` };
+    }
+  }
+  return { valid: true, error: '' };
+}
+
 export function renderStudySettingsView(container, data, rerender) {
   const { settings } = data;
 
@@ -91,7 +110,9 @@ export function renderStudySettingsView(container, data, rerender) {
     settings.soundEnabled !== false
   );
 
-  const form = el('form', { className: 'card study-panel' }, [
+  const errorBox = el('div', { className: 'form-error', style: 'margin-top:12px;', hidden: true });
+
+  const form = el('form', { className: 'card study-panel', novalidate: true }, [
     el('div', { className: 'study-panel-header' }, [
       el('div', {}, [
         el('h3', { textContent: 'Study Companion Settings' }),
@@ -107,6 +128,7 @@ export function renderStudySettingsView(container, data, rerender) {
       formField({ label: 'Sessions Before Long Break', id: 'ss-cycle-count', inputEl: cycleInput }),
     ]),
     el('div', { className: 'study-toggles-list' }, [breakToggle, mirrorToggle, soundToggle]),
+    errorBox,
     el('div', { className: 'study-settings-actions' }, [
       el('button', {
         type: 'button',
@@ -119,9 +141,13 @@ export function renderStudySettingsView(container, data, rerender) {
             confirmLabel: 'Reset',
           });
           if (!ok) return;
-          await studyService.resetStudySettings();
-          showToast({ title: 'Study settings reset', type: 'info' });
-          rerender();
+          try {
+            await studyService.resetStudySettings();
+            showToast({ title: 'Study settings reset', type: 'info' });
+            rerender();
+          } catch (err) {
+            showToast({ title: 'Reset failed', message: err.message, type: 'error' });
+          }
         },
       }),
       el('button', {
@@ -134,19 +160,41 @@ export function renderStudySettingsView(container, data, rerender) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await studyService.updateStudySettings({
-      dailyTargetMinutes: Number(dailyInput.value),
-      weeklyTargetMinutes: Number(weeklyInput.value),
-      focusDurationMinutes: Number(focusInput.value),
-      shortBreakMinutes: Number(shortBreakInput.value),
-      longBreakMinutes: Number(longBreakInput.value),
-      sessionsBeforeLongBreak: Number(cycleInput.value),
-      breakRemindersEnabled: breakToggle.querySelector('input').checked,
-      autoLogToTimeTracker: mirrorToggle.querySelector('input').checked,
-      soundEnabled: soundToggle.querySelector('input').checked,
-    });
-    showToast({ title: 'Study settings saved', type: 'success' });
-    rerender();
+    errorBox.hidden = true;
+    const rawValues = {
+      dailyTargetMinutes: dailyInput.value.trim(),
+      weeklyTargetMinutes: weeklyInput.value.trim(),
+      focusDurationMinutes: focusInput.value.trim(),
+      shortBreakMinutes: shortBreakInput.value.trim(),
+      longBreakMinutes: longBreakInput.value.trim(),
+      sessionsBeforeLongBreak: cycleInput.value.trim(),
+    };
+    const check = validateStudySettingsInput(rawValues);
+    if (!check.valid) {
+      errorBox.textContent = check.error;
+      errorBox.hidden = false;
+      showToast({ title: 'Invalid study settings', message: check.error, type: 'error' });
+      return;
+    }
+    try {
+      await studyService.updateStudySettings({
+        dailyTargetMinutes: Number(rawValues.dailyTargetMinutes),
+        weeklyTargetMinutes: Number(rawValues.weeklyTargetMinutes),
+        focusDurationMinutes: Number(rawValues.focusDurationMinutes),
+        shortBreakMinutes: Number(rawValues.shortBreakMinutes),
+        longBreakMinutes: Number(rawValues.longBreakMinutes),
+        sessionsBeforeLongBreak: Number(rawValues.sessionsBeforeLongBreak),
+        breakRemindersEnabled: breakToggle.querySelector('input').checked,
+        autoLogToTimeTracker: mirrorToggle.querySelector('input').checked,
+        soundEnabled: soundToggle.querySelector('input').checked,
+      });
+      showToast({ title: 'Study settings saved', type: 'success' });
+      rerender();
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.hidden = false;
+      showToast({ title: 'Save failed', message: err.message, type: 'error' });
+    }
   });
 
   const extCard = el('section', { className: 'card study-panel' }, [
@@ -168,9 +216,21 @@ export function renderStudySettingsView(container, data, rerender) {
             className: 'btn btn-secondary btn-sm',
             textContent: 'Sync Extension Now',
             onClick: async () => {
-              extensionBridge.requestSync();
-              await extensionBridge.pushSubjectsToExtension();
-              showToast({ title: 'Extension sync requested', type: 'info' });
+              try {
+                extensionBridge.requestSync();
+                await extensionBridge.pushSubjectsToExtension();
+                if (extensionBridge.connected) {
+                  showToast({ title: 'Extension sync requested', type: 'success' });
+                } else {
+                  showToast({
+                    title: 'Extension not detected',
+                    message: 'Load the unpacked /extension in Chrome and refresh if already installed.',
+                    type: 'warning',
+                  });
+                }
+              } catch (err) {
+                showToast({ title: 'Extension sync failed', message: err.message, type: 'error' });
+              }
             },
           })
         : null,

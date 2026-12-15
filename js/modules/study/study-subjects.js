@@ -13,7 +13,54 @@ const subjectState = {
   selectedSubjectId: 'all',
 };
 
-export async function openSubjectModal(existing = null, { onSaved = null } = {}) {
+export function validateSubjectFormInput(payload, existingSubjects = [], existingId = null) {
+  const title = String(payload?.title || '').trim();
+  if (!title) {
+    return { valid: false, error: 'Subject name is required.' };
+  }
+  const normalized = title.toLowerCase();
+  const duplicate = existingSubjects.some(
+    (s) => s.id !== existingId && String(s.title || '').trim().toLowerCase() === normalized
+  );
+  if (duplicate) {
+    return { valid: false, error: `A subject named "${title}" already exists.` };
+  }
+  const hours = Number(payload?.targetHoursPerWeek);
+  if (!Number.isFinite(hours) || hours < 0 || hours > 168) {
+    return { valid: false, error: 'Weekly target hours must be between 0 and 168.' };
+  }
+  return { valid: true, error: '' };
+}
+
+export function validateTopicFormInput(payload, existingTopics = [], existingId = null) {
+  const title = String(payload?.title || '').trim();
+  if (!title) {
+    return { valid: false, error: 'Topic title is required.' };
+  }
+  const subjectId = String(payload?.subjectId || '').trim();
+  if (!subjectId) {
+    return { valid: false, error: 'Subject is required for a topic.' };
+  }
+  const normalized = title.toLowerCase();
+  const duplicate = existingTopics.some(
+    (t) => t.id !== existingId && t.subjectId === subjectId && String(t.title || '').trim().toLowerCase() === normalized
+  );
+  if (duplicate) {
+    return { valid: false, error: `Topic "${title}" already exists under this subject.` };
+  }
+  const est = Number(payload?.estimatedMinutes);
+  if (!Number.isFinite(est) || est < 1 || est > 100000) {
+    return { valid: false, error: 'Estimated minutes must be between 1 and 100,000.' };
+  }
+  const comp = Number(payload?.completedMinutes);
+  if (!Number.isFinite(comp) || comp < 0 || comp > 100000) {
+    return { valid: false, error: 'Completed minutes must be between 0 and 100,000.' };
+  }
+  return { valid: true, error: '' };
+}
+
+export async function openSubjectModal(existing = null, { subjects = null, onSaved = null } = {}) {
+  const allSubjects = Array.isArray(subjects) ? subjects : await storage.getAll(COLLECTIONS.STUDY_SUBJECTS);
   const titleInput = el('input', {
     className: 'form-control',
     id: 'study-subj-title',
@@ -65,7 +112,7 @@ export async function openSubjectModal(existing = null, { onSaved = null } = {})
   descInput.value = existing?.description || '';
   const errorBox = el('div', { className: 'form-error', hidden: true });
 
-  const form = el('form', { className: 'form-grid' }, [
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
     formField({ label: 'Subject Name *', id: 'study-subj-title', inputEl: titleInput, full: true }),
     el('div', { className: 'form-group full' }, [
       el('label', { className: 'form-label', textContent: 'Color Tag' }),
@@ -85,20 +132,27 @@ export async function openSubjectModal(existing = null, { onSaved = null } = {})
     onClick: async () => {
       try {
         errorBox.hidden = true;
+        const rawHours = hoursInput.value.trim();
         const payload = {
           title: titleInput.value.trim(),
           color: selectedColor,
-          targetHoursPerWeek: Number(hoursInput.value || 0),
+          targetHoursPerWeek: rawHours === '' ? 0 : Number(rawHours),
           priority: prioSelect.value,
           status: statusSelect.value,
           description: descInput.value,
         };
+        const check = validateSubjectFormInput(payload, allSubjects, existing?.id || null);
+        if (!check.valid) {
+          errorBox.textContent = check.error;
+          errorBox.hidden = false;
+          return;
+        }
         if (existing) {
           await storage.update(COLLECTIONS.STUDY_SUBJECTS, existing.id, payload);
-          showToast({ title: 'Subject updated', type: 'success' });
+          showToast({ title: 'Subject updated', message: payload.title, type: 'success' });
         } else {
           await storage.create(COLLECTIONS.STUDY_SUBJECTS, payload);
-          showToast({ title: 'Subject created', type: 'success' });
+          showToast({ title: 'Subject created', message: payload.title, type: 'success' });
         }
         closeDialog();
         if (onSaved) onSaved();
@@ -117,18 +171,19 @@ export async function openSubjectModal(existing = null, { onSaved = null } = {})
   openModal({
     title: existing ? 'Edit Subject' : 'New Study Subject',
     content: form,
-    footer: [
+    footerButtons: [
       el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Cancel', onClick: closeDialog }),
       submitBtn,
     ],
   });
 }
 
-export async function openTopicModal(existing = null, { subjects = [], defaultSubjectId = '', onSaved = null } = {}) {
+export async function openTopicModal(existing = null, { subjects = [], topics = null, defaultSubjectId = '', onSaved = null } = {}) {
   if (!subjects.length) {
     showToast({ title: 'Create a subject first', message: 'Topics belong to a study subject.', type: 'warning' });
     return;
   }
+  const allTopics = Array.isArray(topics) ? topics : await storage.getAll(COLLECTIONS.STUDY_TOPICS);
 
   const titleInput = el('input', {
     className: 'form-control',
@@ -149,8 +204,8 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
     className: 'form-control',
     id: 'study-topic-est',
     type: 'number',
-    min: '5',
-    max: '10000',
+    min: '1',
+    max: '100000',
     value: String(existing?.estimatedMinutes ?? 60),
   });
   const compInput = el('input', {
@@ -158,7 +213,7 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
     id: 'study-topic-comp',
     type: 'number',
     min: '0',
-    max: '10000',
+    max: '100000',
     value: String(existing?.completedMinutes ?? 0),
   });
   const descInput = el('textarea', {
@@ -169,7 +224,7 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
   descInput.value = existing?.description || '';
   const errorBox = el('div', { className: 'form-error', hidden: true });
 
-  const form = el('form', { className: 'form-grid' }, [
+  const form = el('form', { className: 'form-grid', novalidate: true }, [
     formField({ label: 'Topic Title *', id: 'study-topic-title', inputEl: titleInput, full: true }),
     formField({ label: 'Subject *', id: 'study-topic-subj', inputEl: subjSelect }),
     formField({ label: 'Mastery Level', id: 'study-topic-mastery', inputEl: masterySelect }),
@@ -186,21 +241,29 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
     onClick: async () => {
       try {
         errorBox.hidden = true;
+        const rawEst = estInput.value.trim();
+        const rawComp = compInput.value.trim();
         const payload = {
           title: titleInput.value.trim(),
           subjectId: subjSelect.value,
           masteryLevel: masterySelect.value,
-          estimatedMinutes: Number(estInput.value || 60),
-          completedMinutes: Number(compInput.value || 0),
+          estimatedMinutes: rawEst === '' ? NaN : Number(rawEst),
+          completedMinutes: rawComp === '' ? 0 : Number(rawComp),
           status: masterySelect.value === 'Mastered' ? 'completed' : 'active',
           description: descInput.value,
         };
+        const check = validateTopicFormInput(payload, allTopics, existing?.id || null);
+        if (!check.valid) {
+          errorBox.textContent = check.error;
+          errorBox.hidden = false;
+          return;
+        }
         if (existing) {
           await storage.update(COLLECTIONS.STUDY_TOPICS, existing.id, payload);
-          showToast({ title: 'Topic updated', type: 'success' });
+          showToast({ title: 'Topic updated', message: payload.title, type: 'success' });
         } else {
           await storage.create(COLLECTIONS.STUDY_TOPICS, payload);
-          showToast({ title: 'Topic added', type: 'success' });
+          showToast({ title: 'Topic added', message: payload.title, type: 'success' });
         }
         closeDialog();
         if (onSaved) onSaved();
@@ -219,7 +282,7 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
   openModal({
     title: existing ? 'Edit Topic' : 'New Study Topic',
     content: form,
-    footer: [
+    footerButtons: [
       el('button', { type: 'button', className: 'btn btn-ghost', textContent: 'Cancel', onClick: closeDialog }),
       submitBtn,
     ],
@@ -229,6 +292,9 @@ export async function openTopicModal(existing = null, { subjects = [], defaultSu
 export function renderSubjectsView(container, data, rerender) {
   const { subjects, topics } = data;
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+  if (subjectState.selectedSubjectId !== 'all' && !subjectMap.has(subjectState.selectedSubjectId)) {
+    subjectState.selectedSubjectId = 'all';
+  }
 
   const toolbar = el('div', { className: 'study-section-toolbar' }, [
     el('div', { className: 'study-section-heading' }, [
@@ -241,6 +307,7 @@ export function renderSubjectsView(container, data, rerender) {
         className: 'btn btn-secondary btn-sm',
         onClick: () => openTopicModal(null, {
           subjects,
+          topics,
           defaultSubjectId: subjectState.selectedSubjectId !== 'all' ? subjectState.selectedSubjectId : '',
           onSaved: rerender,
         }),
@@ -248,7 +315,7 @@ export function renderSubjectsView(container, data, rerender) {
       el('button', {
         type: 'button',
         className: 'btn btn-primary btn-sm',
-        onClick: () => openSubjectModal(null, { onSaved: rerender }),
+        onClick: () => openSubjectModal(null, { subjects, onSaved: rerender }),
       }, [createIcon('plus', 14), document.createTextNode(' New Subject')]),
     ]),
   ]);
@@ -257,11 +324,11 @@ export function renderSubjectsView(container, data, rerender) {
   if (subjects.length === 0) {
     subjectGrid.appendChild(
       emptyState({
-        iconName: 'bookOpen',
+        icon: 'bookOpen',
         title: 'No study subjects yet',
-        message: 'Create your first subject to organize topics, targets, and study sessions.',
+        description: 'Create your first subject to organize topics, targets, and study sessions.',
         actionLabel: 'Create Subject',
-        onAction: () => openSubjectModal(null, { onSaved: rerender }),
+        onAction: () => openSubjectModal(null, { subjects, onSaved: rerender }),
       })
     );
   } else {
@@ -273,7 +340,7 @@ export function renderSubjectsView(container, data, rerender) {
 
       const card = el('article', {
         className: `study-subject-card${isSelected ? ' selected' : ''}`,
-        style: `--subject-color: ${s.color || '#6366F1'}`,
+        style: `--subject-color: ${s.color || 'var(--accent-primary)'}`,
       }, [
         el('div', { className: 'study-subject-card-top' }, [
           el('button', {
@@ -285,7 +352,7 @@ export function renderSubjectsView(container, data, rerender) {
               rerender();
             },
           }, [
-            el('span', { className: 'study-color-dot', style: `background:${s.color || '#6366F1'}` }),
+            el('span', { className: 'study-color-dot', style: `background:${s.color || 'var(--accent-primary)'}` }),
             el('span', { className: 'study-subject-title', textContent: s.title }),
           ]),
           el('div', { className: 'record-actions' }, [
@@ -293,7 +360,7 @@ export function renderSubjectsView(container, data, rerender) {
               type: 'button',
               className: 'icon-btn',
               'aria-label': `Edit ${s.title}`,
-              onClick: () => openSubjectModal(s, { onSaved: rerender }),
+              onClick: () => openSubjectModal(s, { subjects, onSaved: rerender }),
             }, [createIcon('edit', 14)]),
             el('button', {
               type: 'button',
@@ -307,10 +374,14 @@ export function renderSubjectsView(container, data, rerender) {
                   danger: true,
                 });
                 if (!ok) return;
-                await storage.delete(COLLECTIONS.STUDY_SUBJECTS, s.id);
-                if (subjectState.selectedSubjectId === s.id) subjectState.selectedSubjectId = 'all';
-                showToast({ title: 'Subject deleted', type: 'info' });
-                rerender();
+                try {
+                  await storage.remove(COLLECTIONS.STUDY_SUBJECTS, s.id);
+                  if (subjectState.selectedSubjectId === s.id) subjectState.selectedSubjectId = 'all';
+                  showToast({ title: 'Subject deleted', message: s.title, type: 'info' });
+                  rerender();
+                } catch (err) {
+                  showToast({ title: 'Delete failed', message: err.message, type: 'error' });
+                }
               },
             }, [createIcon('trash', 14)]),
           ]),
@@ -321,7 +392,7 @@ export function renderSubjectsView(container, data, rerender) {
           el('span', { textContent: `${mastered}/${subTopics.length} topics mastered` }),
         ]),
         el('div', { className: 'study-progress-track', 'aria-label': `${pct}% topics mastered` }, [
-          el('div', { className: 'study-progress-fill', style: `width:${pct}%;background:${s.color || '#6366F1'}` }),
+          el('div', { className: 'study-progress-fill', style: `width:${pct}%;background:${s.color || 'var(--accent-primary)'}` }),
         ]),
       ]);
       subjectGrid.appendChild(card);
@@ -347,9 +418,18 @@ export function renderSubjectsView(container, data, rerender) {
   if (filteredTopics.length === 0) {
     topicList.appendChild(
       emptyState({
-        iconName: 'graduationCap',
+        icon: 'graduationCap',
         title: 'No topics in this view',
-        message: subjects.length ? 'Add syllabus topics to track estimated vs completed study time.' : 'Create a subject first to add topics.',
+        description: subjects.length ? 'Add syllabus topics to track estimated vs completed study time.' : 'Create a subject first to add topics.',
+        actionLabel: subjects.length ? 'Add Topic' : undefined,
+        onAction: subjects.length
+          ? () => openTopicModal(null, {
+              subjects,
+              topics,
+              defaultSubjectId: subjectState.selectedSubjectId !== 'all' ? subjectState.selectedSubjectId : '',
+              onSaved: rerender,
+            })
+          : undefined,
       })
     );
   } else {
@@ -359,18 +439,23 @@ export function renderSubjectsView(container, data, rerender) {
       masterySelect.className = 'form-select study-inline-select';
       masterySelect.setAttribute('aria-label', `Mastery level for ${t.title}`);
       masterySelect.addEventListener('change', async () => {
-        await storage.update(COLLECTIONS.STUDY_TOPICS, t.id, {
-          masteryLevel: masterySelect.value,
-          status: masterySelect.value === 'Mastered' ? 'completed' : 'active',
-        });
-        showToast({ title: 'Mastery updated', message: `${t.title}: ${masterySelect.value}`, type: 'success' });
-        rerender();
+        try {
+          await storage.update(COLLECTIONS.STUDY_TOPICS, t.id, {
+            masteryLevel: masterySelect.value,
+            status: masterySelect.value === 'Mastered' ? 'completed' : 'active',
+          });
+          showToast({ title: 'Mastery updated', message: `${t.title}: ${masterySelect.value}`, type: 'success' });
+          rerender();
+        } catch (err) {
+          masterySelect.value = t.masteryLevel || 'Not Started';
+          showToast({ title: 'Update failed', message: err.message, type: 'error' });
+        }
       });
 
       const row = el('div', { className: 'record-row study-topic-row' }, [
         el('div', { className: 'record-main' }, [
           el('div', { className: 'study-topic-title-line' }, [
-            subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || '#6366F1'}` }) : null,
+            subj ? el('span', { className: 'study-color-dot', style: `background:${subj.color || 'var(--accent-primary)'}` }) : null,
             el('span', { className: 'record-title', textContent: t.title }),
             subj ? el('span', { className: 'badge badge-neutral', textContent: subj.title }) : null,
           ].filter(Boolean)),
@@ -385,7 +470,7 @@ export function renderSubjectsView(container, data, rerender) {
             type: 'button',
             className: 'icon-btn',
             'aria-label': `Edit ${t.title}`,
-            onClick: () => openTopicModal(t, { subjects, onSaved: rerender }),
+            onClick: () => openTopicModal(t, { subjects, topics, onSaved: rerender }),
           }, [createIcon('edit', 14)]),
           el('button', {
             type: 'button',
@@ -399,9 +484,13 @@ export function renderSubjectsView(container, data, rerender) {
                 danger: true,
               });
               if (!ok) return;
-              await storage.delete(COLLECTIONS.STUDY_TOPICS, t.id);
-              showToast({ title: 'Topic deleted', type: 'info' });
-              rerender();
+              try {
+                await storage.remove(COLLECTIONS.STUDY_TOPICS, t.id);
+                showToast({ title: 'Topic deleted', message: t.title, type: 'info' });
+                rerender();
+              } catch (err) {
+                showToast({ title: 'Delete failed', message: err.message, type: 'error' });
+              }
             },
           }, [createIcon('trash', 14)]),
         ]),
