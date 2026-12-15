@@ -19,7 +19,7 @@ function getPlugin(name) {
   return window.Capacitor?.Plugins?.[name] || null;
 }
 
-export async function initNativeShell({ onBackButton } = {}) {
+export async function initNativeShell({ onBackButton, onAppResume } = {}) {
   if (!isNativePlatform()) return;
 
   const StatusBar = getPlugin('StatusBar');
@@ -53,6 +53,14 @@ export async function initNativeShell({ onBackButton } = {}) {
         window.history.back();
       } else {
         App.exitApp();
+      }
+    });
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        window.dispatchEvent(new CustomEvent('app:resumed'));
+        if (typeof onAppResume === 'function') {
+          onAppResume();
+        }
       }
     });
   }

@@ -45,7 +45,25 @@ function updateSystemBanners() {
     clearSystemBanner('banner-offline');
   }
 
-  if (googleAuth.reconnectRequired && navigator.onLine) {
+  if (googleAuth.permissionRequired && navigator.onLine) {
+    clearSystemBanner('banner-reconnect');
+    renderSystemBanner({
+      id: 'banner-permission',
+      variant: 'danger',
+      text: `Google Drive permission (drive.file) is missing for ${googleAuth.user?.email || 'your account'}. Reauthorize and allow Drive access to resume synchronization.`,
+      actionLabel: 'Grant Drive Access',
+      onAction: async () => {
+        try {
+          await googleAuth.reconnect({ forceConsent: true });
+          await syncManager.initialCloudSync();
+          updateSystemBanners();
+        } catch (err) {
+          showToast({ title: 'Authorization failed', message: err.message, type: 'error', duration: 6000 });
+        }
+      },
+    });
+  } else if (googleAuth.reconnectRequired && navigator.onLine) {
+    clearSystemBanner('banner-permission');
     renderSystemBanner({
       id: 'banner-reconnect',
       variant: 'warning',
@@ -57,11 +75,12 @@ function updateSystemBanners() {
           await syncManager.initialCloudSync();
           updateSystemBanners();
         } catch (err) {
-          showToast({ title: 'Reauthorization failed', message: err.message, type: 'error' });
+          showToast({ title: 'Reauthorization failed', message: err.message, type: 'error', duration: 6000 });
         }
       },
     });
   } else {
+    clearSystemBanner('banner-permission');
     clearSystemBanner('banner-reconnect');
   }
 
@@ -190,7 +209,10 @@ async function bootstrap() {
   const namiSlot = document.getElementById('nami-trigger-avatar');
   if (namiSlot) namiSlot.replaceChildren(createNamiAvatar({ size: 22 }));
   initNamiNetworkListeners();
-  await syncProfileChrome(googleAuth.user);
+  await syncProfileChrome(googleAuth.user, {
+    reconnectRequired: googleAuth.reconnectRequired,
+    permissionRequired: googleAuth.permissionRequired,
+  });
 
   initGlobalSearchShortcut();
 

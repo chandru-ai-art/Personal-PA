@@ -138,11 +138,17 @@
     .topbar-right .icon-btn,
     .topbar-right .mobile-only-control,
     .topbar-right #nami-trigger-btn,
-    .topbar-right #topbar-account-btn,
-    .topbar-right .sync-pill {
+    .topbar-right #topbar-account-btn {
       width: 36px;
       min-width: 36px;
       padding: 0;
+    }
+
+    .topbar-right .sync-pill {
+      width: auto;
+      min-width: 36px;
+      padding: 0 7px;
+      gap: 4px;
     }
   }
 

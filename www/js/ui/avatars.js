@@ -158,10 +158,13 @@ export function renderAvatarNode({ profile, authUser, size = 36, className = '' 
   return node;
 }
 
-export async function syncProfileChrome(authUser = null) {
+export async function syncProfileChrome(authUser = null, { reconnectRequired = false, permissionRequired = false } = {}) {
   const profile = await getLocalProfile();
   const displayName = (profile.displayName || authUser?.name || '').trim() || 'Local Workspace';
-  const subtitle = authUser?.email || profile.role || 'Not signed in';
+  const authSuffix = authUser?.email
+    ? (permissionRequired ? ' (Permission Needed)' : reconnectRequired ? ' (Reconnect)' : '')
+    : '';
+  const subtitle = authUser?.email ? `${authUser.email}${authSuffix}` : (profile.role || 'Not signed in');
 
   const sbAvatar = document.getElementById('sidebar-user-avatar');
   const sbName = document.getElementById('sidebar-user-name');
@@ -174,9 +177,15 @@ export async function syncProfileChrome(authUser = null) {
 
   if (sbName) sbName.textContent = displayName;
   if (sbEmail) sbEmail.textContent = subtitle;
-  if (tbLabel) tbLabel.textContent = profile.displayName || authUser?.name?.split(' ')[0] || 'Profile';
+  if (tbLabel) {
+    tbLabel.textContent = authUser?.email && permissionRequired
+      ? 'Grant Access'
+      : authUser?.email && reconnectRequired
+      ? 'Reconnect'
+      : profile.displayName || authUser?.name?.split(' ')[0] || 'Profile';
+  }
   if (menuName) menuName.textContent = displayName;
-  if (menuRole) menuRole.textContent = authUser?.email ? `${profile.role} · ${authUser.email}` : profile.role;
+  if (menuRole) menuRole.textContent = authUser?.email ? `${profile.role} · ${subtitle}` : profile.role;
 
   if (sbAvatar) sbAvatar.replaceChildren(renderAvatarNode({ profile, authUser, size: 32 }));
   if (tbAvatar) tbAvatar.replaceChildren(renderAvatarNode({ profile, authUser, size: 28 }));

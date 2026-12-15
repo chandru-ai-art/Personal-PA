@@ -152,9 +152,17 @@ export async function executeMigration({ includeLocalStorage = true } = {}) {
     await idb.put('sync_queue', {
       id: COLLECTIONS.HABIT_LOGS,
       collection: COLLECTIONS.HABIT_LOGS,
+      opId: generateId('op'),
+      operation: 'migrate',
+      recordId: null,
+      seq: 1,
+      revision: 1,
+      status: 'pending',
       queuedAt: ts,
       updatedAt: ts,
       attempts: 0,
+      lastError: null,
+      errorCategory: null,
     });
   }
 
@@ -188,9 +196,17 @@ export async function executeMigration({ includeLocalStorage = true } = {}) {
         await idb.put('sync_queue', {
           id: col,
           collection: col,
+          opId: generateId('op'),
+          operation: 'migrate',
+          recordId: null,
+          seq: 1,
+          revision: 1,
+          status: 'pending',
           queuedAt: ts,
           updatedAt: ts,
           attempts: 0,
+          lastError: null,
+          errorCategory: null,
         });
       }
     }

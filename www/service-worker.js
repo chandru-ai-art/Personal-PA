@@ -3,7 +3,7 @@
  * - Caches static shell & JS/CSS/icon assets relative to registration scope
  * - NEVER caches Google APIs, OAuth endpoints, or private user data
  */
-const CACHE_NAME = 'personal-pa-shell-v16';
+const CACHE_NAME = 'personal-pa-shell-v17';
 
 const RELATIVE_ASSETS = [
   './',
@@ -51,6 +51,7 @@ const RELATIVE_ASSETS = [
   './js/cloud/conflict-manager.js',
   './js/cloud/drive-api.js',
   './js/cloud/drive-files.js',
+  './js/cloud/sync-errors.js',
   './js/cloud/sync-manager.js',
   './js/services/sheets-service.js',
   './js/services/excel-service.js',

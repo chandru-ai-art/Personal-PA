@@ -90,7 +90,7 @@ test('Mobile web media queries match installed APK Material 3 chrome and native 
 
 test('Service Worker asset manifest points to valid files and updated cache name', () => {
   const sw = read('../service-worker.js');
-  assert.ok(sw.includes("const CACHE_NAME = 'personal-pa-shell-v16'"));
+  assert.ok(sw.includes("const CACHE_NAME = 'personal-pa-shell-v17'"));
   const matches = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]);
   assert.ok(matches.length > 20);
   for (const rel of matches) {

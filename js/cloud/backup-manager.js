@@ -13,6 +13,7 @@ import { googleAuth } from '../auth/google-auth.js';
 import { sheetsService } from '../services/sheets-service.js';
 import * as driveApi from './drive-api.js';
 import { driveFiles } from './drive-files.js';
+import { classifySyncError } from './sync-errors.js';
 import { downloadJsonFile, el, generateId } from '../utils/helpers.js';
 import { nowIso, todayDateStr } from '../utils/dates.js';
 import { validateImportPayload } from '../utils/validation.js';
@@ -20,6 +21,19 @@ import { closeDialog, confirmDialog, openModal } from '../ui/dialogs.js';
 import { showToast } from '../ui/toast.js';
 
 class BackupManager {
+  async getDriveBackupMeta() {
+    const [driveMeta, restoreMeta, localBackups] = await Promise.all([
+      idb.get('sync_meta', 'last_drive_backup'),
+      idb.get('sync_meta', 'last_restore'),
+      this.listBackups(),
+    ]);
+    return {
+      driveMeta: driveMeta || null,
+      restoreMeta: restoreMeta || null,
+      latestLocalBackup: localBackups[0] || null,
+    };
+  }
+
   async buildSnapshot(reason = 'manual') {
     const collections = await storage.exportAllCollections({ includeDeleted: false });
     const counts = {};
@@ -39,6 +53,11 @@ class BackupManager {
 
   async createBackup({ reason = 'manual', uploadToDrive = true, overwriteSameDay = false } = {}) {
     const snapshot = await this.buildSnapshot(reason);
+    const snapshotValidation = validateImportPayload(snapshot);
+    if (!snapshotValidation.valid) {
+      throw new Error(`Cannot create backup: snapshot integrity validation failed (${snapshotValidation.errors[0]}).`);
+    }
+
     const today = snapshot.dateKey;
     const id = generateId('bkp');
     const record = {
@@ -49,46 +68,84 @@ class BackupManager {
       counts: snapshot.counts,
       driveFileId: null,
       driveFileName: null,
+      driveStatus: uploadToDrive ? 'local_only' : 'local_only',
+      driveUploadError: null,
+      driveErrorCategory: null,
       snapshot,
     };
 
-    if (uploadToDrive && navigator.onLine && googleAuth.isSignedIn()) {
-      try {
-        const manifest = await driveFiles.ensureBackupsFolder();
-        const existingRemote = await driveFiles.listRemoteBackups();
+    if (uploadToDrive) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        record.driveStatus = 'offline';
+      } else if (!googleAuth.isSignedIn()) {
+        record.driveStatus = googleAuth.reconnectRequired ? 'reconnect_required' : 'auth_required';
+      } else {
+        try {
+          const manifest = await driveFiles.ensureBackupsFolder();
+          const existingRemote = await driveFiles.listRemoteBackups();
 
-        if (reason === 'daily') {
-          const dailyPrefix = `personal-pa-daily-${today}.json`;
-          const sameDayFile = existingRemote.find((f) => f.name === dailyPrefix);
-          if (sameDayFile && !overwriteSameDay) {
-            record.driveFileId = sameDayFile.id;
-            record.driveFileName = sameDayFile.name;
-          } else if (sameDayFile && overwriteSameDay) {
-            const updated = await driveApi.updateJsonFile(sameDayFile.id, snapshot);
-            record.driveFileId = updated.id;
-            record.driveFileName = sameDayFile.name;
+          if (reason === 'daily') {
+            const dailyPrefix = `personal-pa-daily-${today}.json`;
+            const sameDayFile = existingRemote.find((f) => f.name === dailyPrefix);
+            if (sameDayFile && !overwriteSameDay) {
+              record.driveFileId = sameDayFile.id;
+              record.driveFileName = sameDayFile.name;
+              record.driveStatus = 'verified_existing';
+            } else if (sameDayFile && overwriteSameDay) {
+              const updated = await driveApi.updateJsonFile(sameDayFile.id, snapshot);
+              record.driveFileId = updated.id;
+              record.driveFileName = sameDayFile.name;
+              record.driveStatus = 'uploaded';
+            } else {
+              const created = await driveApi.createJsonFile({
+                name: dailyPrefix,
+                parentId: manifest.backupsFolderId,
+                content: snapshot,
+              });
+              record.driveFileId = created.id;
+              record.driveFileName = created.name;
+              record.driveStatus = 'uploaded';
+            }
           } else {
+            const stamp = snapshot.exportedAt.replace(/[:.]/g, '-');
+            const fileName = `personal-pa-backup-${stamp}.json`;
             const created = await driveApi.createJsonFile({
-              name: dailyPrefix,
+              name: fileName,
               parentId: manifest.backupsFolderId,
               content: snapshot,
             });
             record.driveFileId = created.id;
             record.driveFileName = created.name;
+            record.driveStatus = 'uploaded';
           }
-        } else {
-          const stamp = snapshot.exportedAt.replace(/[:.]/g, '-');
-          const fileName = `personal-pa-backup-${stamp}.json`;
-          const created = await driveApi.createJsonFile({
-            name: fileName,
-            parentId: manifest.backupsFolderId,
-            content: snapshot,
-          });
-          record.driveFileId = created.id;
-          record.driveFileName = created.name;
+
+          if (record.driveFileId) {
+            await idb.put('sync_meta', {
+              id: 'last_drive_backup',
+              uploadedAt: nowIso(),
+              status: 'ok',
+              fileId: record.driveFileId,
+              fileName: record.driveFileName,
+              errorMessage: null,
+              errorCategory: null,
+            });
+          }
+        } catch (err) {
+          const errInfo = classifySyncError(err);
+          record.driveStatus = 'error';
+          record.driveUploadError = errInfo.userMessage;
+          record.driveErrorCategory = errInfo.category;
+          const prevMeta = (await idb.get('sync_meta', 'last_drive_backup')) || {};
+          await idb.put('sync_meta', {
+            ...prevMeta,
+            id: 'last_drive_backup',
+            status: 'error',
+            lastAttemptAt: nowIso(),
+            errorMessage: errInfo.userMessage,
+            errorCategory: errInfo.category,
+          }).catch(() => {});
+          console.warn('Drive backup upload failed, saved locally:', errInfo.userMessage);
         }
-      } catch (err) {
-        console.warn('Drive backup upload failed, kept locally:', err);
       }
     }
 
@@ -119,7 +176,7 @@ class BackupManager {
     if (total === 0) return null;
 
     const rec = await this.createBackup({ reason: 'daily', uploadToDrive: true, overwriteSameDay: false });
-    if (rec.driveFileId) {
+    if (rec.driveFileId && rec.driveStatus !== 'error') {
       await idb.put('sync_meta', { id: 'last_daily_backup', dateKey: today, updatedAt: nowIso() });
     }
     return rec;
@@ -194,9 +251,11 @@ class BackupManager {
       }
 
       const finalRows = [...normalizedRestored, ...knownExcludedMap.values()];
-      await storage.replaceCollectionFromCloud(col, finalRows);
-      await storage.markDirty(col);
+      await storage.replaceCollectionFromCloud(col, finalRows, { clearSyncQueue: false });
+      await storage.markDirty(col, { operation: 'restore' });
     }
+
+    await idb.put('sync_meta', { id: 'last_restore', restoredAt: restoreTs });
 
     if (navigator.onLine && googleAuth.isSignedIn()) {
       const { syncManager } = await import('./sync-manager.js');

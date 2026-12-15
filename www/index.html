@@ -302,8 +302,9 @@
           </button>
 
           <!-- Sync Status Indicator -->
-          <button id="sync-status-btn" class="sync-pill" type="button" data-sync-state="disconnected" title="Cloud Sync Status">
+          <button id="sync-status-btn" class="sync-pill" type="button" data-sync-state="disconnected" title="Cloud Sync Status" aria-label="Cloud Sync Status">
             <span class="sync-dot" aria-hidden="true"></span>
+            <span class="sync-icon" id="sync-status-icon" data-icon="cloud" data-icon-size="14" aria-hidden="true"></span>
             <span class="sync-label" id="sync-status-label">Local Only</span>
             <span class="sync-pending-badge" id="sync-pending-badge" hidden>0</span>
           </button>

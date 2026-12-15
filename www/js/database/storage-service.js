@@ -98,7 +98,7 @@ class StorageService {
       deletedAt: null,
     };
     await idb.put(COLLECTIONS.SETTINGS, updated);
-    await this.markDirty(COLLECTIONS.SETTINGS);
+    await this.markDirty(COLLECTIONS.SETTINGS, { operation: 'update', recordId: updated.id });
     this.emitChange(COLLECTIONS.SETTINGS, 'update', updated);
     return updated;
   }
@@ -129,7 +129,7 @@ class StorageService {
     }
 
     if (SYNCABLE_COLLECTIONS.includes(collection)) {
-      await this.markDirty(collection);
+      await this.markDirty(collection, { operation: 'create', recordId: record.id });
       if (!skipActivity && collection !== COLLECTIONS.ACTIVITY_LOG && collection !== COLLECTIONS.SYNC_METADATA) {
         await this.logActivity('created', collection, record);
       }
@@ -162,7 +162,7 @@ class StorageService {
 
     await idb.put(collection, updated);
     if (SYNCABLE_COLLECTIONS.includes(collection)) {
-      await this.markDirty(collection);
+      await this.markDirty(collection, { operation: 'update', recordId: updated.id });
       if (!skipActivity && collection !== COLLECTIONS.ACTIVITY_LOG && collection !== COLLECTIONS.SYNC_METADATA) {
         await this.logActivity('updated', collection, updated);
       }
@@ -189,7 +189,7 @@ class StorageService {
       deletedAt: completed ? null : ts,
     };
     await idb.put(COLLECTIONS.HABIT_LOGS, record);
-    await this.markDirty(COLLECTIONS.HABIT_LOGS);
+    await this.markDirty(COLLECTIONS.HABIT_LOGS, { operation: completed ? 'upsert' : 'delete', recordId: record.id });
     this.emitChange(COLLECTIONS.HABIT_LOGS, completed ? 'create' : 'delete', record);
     return record;
   }
@@ -251,7 +251,7 @@ class StorageService {
     await idb.put(collection, tombstoned);
 
     if (SYNCABLE_COLLECTIONS.includes(collection)) {
-      await this.markDirty(collection);
+      await this.markDirty(collection, { operation: 'delete', recordId: id });
       if (!skipActivity && collection !== COLLECTIONS.ACTIVITY_LOG && collection !== COLLECTIONS.SYNC_METADATA) {
         await this.logActivity('deleted', collection, existing);
       }
@@ -304,7 +304,7 @@ class StorageService {
         deletedAt: null,
       };
       await idb.put(COLLECTIONS.ACTIVITY_LOG, entry);
-      await this.markDirty(COLLECTIONS.ACTIVITY_LOG);
+      await this.markDirty(COLLECTIONS.ACTIVITY_LOG, { operation: 'create', recordId: entry.id });
 
       const all = await this.getAll(COLLECTIONS.ACTIVITY_LOG);
       if (all.length > 250) {
@@ -318,28 +318,53 @@ class StorageService {
     }
   }
 
-  async markDirty(collection) {
+  async markDirty(collection, { operation = 'upsert', recordId = null } = {}) {
     const existing = await idb.get('sync_queue', collection);
     const ts = nowIso();
-    this.mutationSeq += 1;
+    this.mutationSeq = Math.max(this.mutationSeq, Number(existing?.seq || 0)) + 1;
     await idb.put('sync_queue', {
       id: collection,
       collection,
+      opId: generateId('op'),
+      operation,
+      recordId: recordId || existing?.recordId || null,
       seq: this.mutationSeq,
+      revision: (Number(existing?.revision) || 0) + 1,
+      status: 'pending',
       queuedAt: existing?.queuedAt || ts,
       updatedAt: ts,
       attempts: existing?.attempts || 0,
+      lastError: null,
+      errorCategory: null,
     });
+  }
+
+  async recordQueueFailure(collection, { userMessage = '', category = 'unknown_error', retryable = false } = {}) {
+    const existing = await idb.get('sync_queue', collection);
+    if (!existing) return null;
+    const updated = {
+      ...existing,
+      attempts: (Number(existing.attempts) || 0) + 1,
+      status: retryable ? 'pending' : 'failed',
+      lastError: userMessage || existing.lastError || 'Sync failed.',
+      errorCategory: category || existing.errorCategory || 'unknown_error',
+      lastAttemptAt: nowIso(),
+    };
+    await idb.put('sync_queue', updated);
+    return updated;
   }
 
   async clearDirty(collection) {
     await idb.delete('sync_queue', collection);
   }
 
-  async clearDirtyIfUnmodified(collection, expectedSeq, expectedUpdatedAt) {
+  async clearDirtyIfUnmodified(collection, expectedSeq, expectedUpdatedAt, expectedOpId = null) {
     const entry = await idb.get('sync_queue', collection);
     if (!entry) return true;
-    if (entry.seq === expectedSeq && entry.updatedAt === expectedUpdatedAt) {
+    const seqMatches = entry.seq === expectedSeq;
+    const tsMatches = entry.updatedAt === expectedUpdatedAt;
+    const opMatches = expectedOpId ? (!entry.opId || entry.opId === expectedOpId) : true;
+    if (seqMatches && tsMatches && opMatches) {
       await idb.delete('sync_queue', collection);
       return true;
     }
@@ -355,12 +380,14 @@ class StorageService {
     return rows.map((r) => r.collection);
   }
 
-  async replaceCollectionFromCloud(collection, records) {
+  async replaceCollectionFromCloud(collection, records, { clearSyncQueue = true } = {}) {
     await idb.clear(collection);
     if (Array.isArray(records) && records.length > 0) {
       await idb.putMany(collection, records);
     }
-    await this.clearDirty(collection);
+    if (clearSyncQueue) {
+      await this.clearDirty(collection);
+    }
     this.emitChange(collection, 'cloud_refresh', null);
   }
 

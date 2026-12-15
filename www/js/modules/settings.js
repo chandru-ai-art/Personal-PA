@@ -10,6 +10,7 @@ import { sheetsService } from '../services/sheets-service.js';
 import { driveFiles } from '../cloud/drive-files.js';
 import { syncManager } from '../cloud/sync-manager.js';
 import { backupManager } from '../cloud/backup-manager.js';
+import { isNativePlatform } from '../platform/native-bridge.js';
 import { notificationService } from './notifications.js';
 import { themeManager } from '../ui/theme.js';
 import { el } from '../utils/helpers.js';
@@ -119,11 +120,12 @@ export async function renderSettingsModule(container, params = {}) {
     state.tab = params.tab;
   }
 
-  const [prefs, sheetsManifest, driveManifest, backups, migrationStatus, migrationCandidates] = await Promise.all([
+  const [prefs, sheetsManifest, driveManifest, backups, backupMetaInfo, migrationStatus, migrationCandidates] = await Promise.all([
     storage.getPreferences(),
     sheetsService.getManifest(),
     driveFiles.getManifest(),
     backupManager.listBackups(),
+    backupManager.getDriveBackupMeta(),
     getMigrationStatus(),
     detectMigrationCandidates(),
   ]);
@@ -171,6 +173,8 @@ export async function renderSettingsModule(container, params = {}) {
               style: 'font-size:var(--text-xs);color:var(--text-muted);margin-top:3px;',
               textContent: googleAuth.isSignedIn()
                 ? 'Authorized with drive.file scope for Google Sheets ("Personal PA Database") & Google Drive ("Personal-PA-Backups").'
+                : googleAuth.permissionRequired
+                ? 'Google Drive permission (drive.file) was missing or declined. Reauthorize and grant Drive file access to synchronize.'
                 : googleAuth.reconnectRequired
                 ? 'Access token expired or session restarted. Reauthorize to resume Google Sheets synchronization.'
                 : 'Sign in with Google to sync your Personal PA Database spreadsheet and Drive backups.',
@@ -181,10 +185,14 @@ export async function renderSettingsModule(container, params = {}) {
               ? el('button', {
                   className: 'btn btn-primary btn-sm',
                   type: 'button',
-                  textContent: googleAuth.reconnectRequired ? 'Reauthorize Google' : 'Sign in with Google',
+                  textContent: googleAuth.permissionRequired
+                    ? 'Grant Drive Access'
+                    : googleAuth.reconnectRequired
+                    ? 'Reauthorize Google'
+                    : 'Sign in with Google',
                   onClick: async () => {
                     try {
-                      await googleAuth.signIn();
+                      await googleAuth.reconnect({ forceConsent: googleAuth.permissionRequired || !googleAuth.hasConnectedAccount() });
                       await syncManager.initialCloudSync();
                       rerender();
                     } catch (err) {
@@ -236,6 +244,11 @@ export async function renderSettingsModule(container, params = {}) {
           !isGoogleClientConfigured()
             ? el('div', { className: 'system-banner banner-warning', style: 'margin-top:10px;' }, [
                 el('span', { textContent: 'Setup required for Google Sheets sync: Configure your OAuth Client ID above or in js/config.js (see README.md).' }),
+              ])
+            : null,
+          isNativePlatform()
+            ? el('div', { className: 'system-banner banner-info', style: 'margin-top:10px;' }, [
+                el('span', { textContent: 'Android WebView note: Google blocks OAuth popups inside embedded WebViews. Your local data and pending sync queue remain safe; use Export/Import JSON or open Personal PA in Chrome/PWA for Google OAuth sign-in.' }),
               ])
             : null,
         ]),
@@ -399,7 +412,7 @@ export async function renderSettingsModule(container, params = {}) {
             el('div', {
               style: 'font-size:var(--text-xs);color:var(--text-muted);',
               textContent: driveManifest.backupsFolderId
-                ? `Drive Folder ID: ${driveManifest.backupsFolderId} • Automatically creates 1 JSON snapshot per day when signed in.`
+                ? `Drive Folder ID: ${driveManifest.backupsFolderId} • ${backupMetaInfo?.driveMeta?.status === 'error' ? `Last Drive error: ${backupMetaInfo.driveMeta.errorMessage}` : backupMetaInfo?.driveMeta?.uploadedAt ? `Last Drive upload: ${formatRelativeTime(backupMetaInfo.driveMeta.uploadedAt)}` : 'Creates 1 JSON snapshot per day when signed in.'}`
                 : 'Creates a daily JSON backup in Drive folder Personal-PA-Backups when signed in.',
             }),
           ]),
@@ -458,8 +471,14 @@ export async function renderSettingsModule(container, params = {}) {
                 type: 'button',
                 textContent: 'Create Backup Now',
                 onClick: async () => {
-                  await backupManager.createBackup({ reason: 'manual', uploadToDrive: true });
-                  showToast({ title: 'Backup created', type: 'success' });
+                  const rec = await backupManager.createBackup({ reason: 'manual', uploadToDrive: true });
+                  if (rec.driveStatus === 'error') {
+                    showToast({ title: 'Saved locally (Drive upload failed)', message: rec.driveUploadError, type: 'warning', duration: 6000 });
+                  } else if (rec.driveFileId) {
+                    showToast({ title: 'Backup created & uploaded', message: 'Verified snapshot saved locally and in Google Drive.', type: 'success' });
+                  } else {
+                    showToast({ title: 'Local backup created', message: 'Saved to IndexedDB (sign in online to upload to Google Drive).', type: 'info' });
+                  }
                   rerender();
                 },
               }),

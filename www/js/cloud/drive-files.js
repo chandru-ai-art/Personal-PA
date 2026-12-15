@@ -36,14 +36,22 @@ class DriveFilesManager {
       try {
         const meta = await driveApi.getFileMetadata(manifest.backupsFolderId);
         if (meta.trashed) manifest.backupsFolderId = null;
-      } catch {
-        manifest.backupsFolderId = null;
+      } catch (err) {
+        // Only invalidate cached folder ID when Drive explicitly confirms the resource is gone (404).
+        // Preserve folder ID across 401/403/429/5xx/network failures to avoid creating duplicate folders.
+        if (err?.status === 404) {
+          manifest.backupsFolderId = null;
+        } else {
+          throw err;
+        }
       }
     }
 
     if (!manifest.backupsFolderId) {
+      const folderName = driveApi.escapeDriveQueryValue(APP_CONFIG.DRIVE_BACKUPS_FOLDER_NAME);
       const existing = await driveApi.listFiles({
-        query: `name = '${APP_CONFIG.DRIVE_BACKUPS_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+        query: `name = '${folderName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+        orderBy: 'createdTime asc',
       });
       if (existing.length > 0) {
         manifest.backupsFolderId = existing[0].id;
@@ -60,9 +68,11 @@ class DriveFilesManager {
 
   async listRemoteBackups() {
     const manifest = await this.ensureBackupsFolder();
+    const safeFolderId = driveApi.escapeDriveQueryValue(manifest.backupsFolderId);
     return driveApi.listFiles({
-      query: `'${manifest.backupsFolderId}' in parents and mimeType = 'application/json' and trashed = false`,
+      query: `'${safeFolderId}' in parents and mimeType = 'application/json' and trashed = false`,
       fields: 'files(id,name,modifiedTime,size)',
+      orderBy: 'modifiedTime desc',
     });
   }
 }

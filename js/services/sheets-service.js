@@ -9,6 +9,7 @@ import { APP_CONFIG } from '../config.js';
 import { COLLECTIONS, SHEET_COLUMNS, SHEET_TABS, SYNCABLE_COLLECTIONS } from '../utils/constants.js';
 import { googleAuth } from '../auth/google-auth.js';
 import * as driveApi from '../cloud/drive-api.js';
+import { fetchWithTimeout, parseRetryAfterMs } from '../cloud/sync-errors.js';
 import { idb } from '../database/indexeddb.js';
 import { nowIso } from '../utils/dates.js';
 
@@ -16,11 +17,12 @@ const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SHEETS_MANIFEST_ID = 'sheets_manifest';
 
 export class SheetsApiError extends Error {
-  constructor(message, status = 0, code = '') {
+  constructor(message, status = 0, code = '', retryAfterMs = 0) {
     super(message);
     this.name = 'SheetsApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -36,7 +38,11 @@ async function sheetsFetch(url, options = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetchWithTimeout(
+    url,
+    { ...options, headers },
+    options.timeoutMs || 25000
+  );
 
   if (response.status === 401) {
     googleAuth.handleTokenExpired();
@@ -44,17 +50,38 @@ async function sheetsFetch(url, options = {}) {
   }
 
   if (!response.ok) {
+    const retryAfterMs = parseRetryAfterMs(response.headers);
     let errMsg = `Google Sheets API error (${response.status})`;
+    let errReason = '';
     try {
       const payload = await response.json();
       errMsg = payload?.error?.message || errMsg;
+      errReason = payload?.error?.errors?.[0]?.reason || payload?.error?.status || '';
     } catch {
       // ignore
     }
-    if (response.status === 403 && errMsg.toLowerCase().includes('disabled')) {
-      errMsg = 'Google Sheets API is not enabled in your Google Cloud Project. Enable it in APIs & Services -> Library.';
+    const lower = `${errMsg} ${errReason}`.toLowerCase();
+    let code = 'SHEETS_HTTP_ERROR';
+    if (response.status === 403) {
+      if (lower.includes('disabled') || lower.includes('not been used')) {
+        code = 'API_DISABLED';
+        errMsg = 'Google Sheets API is not enabled in your Google Cloud Project. Enable it in APIs & Services -> Library.';
+      } else if (lower.includes('insufficient') && (lower.includes('scope') || lower.includes('permission'))) {
+        code = 'INSUFFICIENT_SCOPE';
+        googleAuth.handlePermissionError(errMsg);
+      } else if (lower.includes('ratelimit') || lower.includes('quota')) {
+        code = 'RATE_LIMITED';
+      } else {
+        code = 'FORBIDDEN';
+      }
+    } else if (response.status === 404) {
+      code = 'NOT_FOUND';
+    } else if (response.status === 429) {
+      code = 'RATE_LIMITED';
+    } else if (response.status >= 500) {
+      code = 'SERVER_ERROR';
     }
-    throw new SheetsApiError(errMsg, response.status, 'SHEETS_HTTP_ERROR');
+    throw new SheetsApiError(errMsg, response.status, code, retryAfterMs);
   }
 
   return response.json();
@@ -255,9 +282,11 @@ export function rowToRecord(collection, row = []) {
 
   const base = (createdIdx, updatedIdx, deletedIdx) => {
     const deletedAt = c(deletedIdx) || null;
+    const createdAt = c(createdIdx) || '';
+    const updatedAt = c(updatedIdx) || createdAt;
     return {
-      createdAt: c(createdIdx) || nowIso(),
-      updatedAt: c(updatedIdx) || nowIso(),
+      createdAt,
+      updatedAt,
       deletedAt,
       deleted: Boolean(deletedAt),
     };
@@ -542,24 +571,36 @@ class GoogleSheetsService {
   async ensureSpreadsheet() {
     const manifest = await this.getManifest();
 
-    // Verify cached spreadsheet still exists & is not trashed
+    let preUpgradeDriveMeta = null;
+    // Verify cached spreadsheet still exists & is not trashed (only clear ID on explicit 404 or trashed)
     if (manifest.spreadsheetId) {
       try {
         const meta = await driveApi.getFileMetadata(manifest.spreadsheetId);
-        if (meta.trashed) manifest.spreadsheetId = null;
-      } catch {
-        manifest.spreadsheetId = null;
+        if (meta.trashed) {
+          manifest.spreadsheetId = null;
+        } else {
+          preUpgradeDriveMeta = meta;
+        }
+      } catch (err) {
+        if (err?.status === 404) {
+          manifest.spreadsheetId = null;
+        } else {
+          throw err;
+        }
       }
     }
 
     // Search Drive for app-owned spreadsheet by exact name
     if (!manifest.spreadsheetId) {
+      const sheetName = driveApi.escapeDriveQueryValue(APP_CONFIG.SHEETS_SPREADSHEET_NAME);
       const found = await driveApi.listFiles({
-        query: `name = '${APP_CONFIG.SHEETS_SPREADSHEET_NAME}' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`,
+        query: `name = '${sheetName}' and mimeType = 'application/vnd.google-apps.spreadsheet' and trashed = false`,
+        orderBy: 'createdTime asc',
       });
       if (found.length > 0) {
         manifest.spreadsheetId = found[0].id;
         manifest.lastKnownModifiedTime = found[0].modifiedTime;
+        preUpgradeDriveMeta = found[0];
       }
     }
 
@@ -587,7 +628,7 @@ class GoogleSheetsService {
         manifest.tabs[s.properties.title] = s.properties.sheetId;
       }
 
-      // Initialize all 10 header rows in one batchUpdate
+      // Initialize all header rows in one batchUpdate
       await this.initializeHeaders(manifest.spreadsheetId, SYNCABLE_COLLECTIONS);
       const driveMeta = await driveApi.getFileMetadata(manifest.spreadsheetId);
       manifest.lastKnownModifiedTime = driveMeta.modifiedTime;
@@ -596,7 +637,7 @@ class GoogleSheetsService {
     }
 
     // Validate structure of existing spreadsheet (add any missing tabs or headers)
-    await this.validateSpreadsheetStructure(manifest);
+    await this.validateSpreadsheetStructure(manifest, { preUpgradeDriveMeta });
     return manifest;
   }
 
@@ -616,10 +657,12 @@ class GoogleSheetsService {
     });
   }
 
-  async validateSpreadsheetStructure(manifest) {
-    const preUpgradeDriveMeta = manifest.lastKnownModifiedTime
-      ? await driveApi.getFileMetadata(manifest.spreadsheetId).catch(() => null)
-      : null;
+  async validateSpreadsheetStructure(manifest, { preUpgradeDriveMeta = null } = {}) {
+    const preMeta = preUpgradeDriveMeta || (
+      manifest.lastKnownModifiedTime
+        ? await driveApi.getFileMetadata(manifest.spreadsheetId)
+        : null
+    );
 
     const meta = await sheetsFetch(
       `${SHEETS_API_BASE}/${encodeURIComponent(manifest.spreadsheetId)}?fields=spreadsheetId,spreadsheetUrl,properties.title,sheets.properties`
@@ -655,7 +698,7 @@ class GoogleSheetsService {
       upgradedSchema = true;
     }
 
-    // Ensure existing tabs (like Schedules after v3 column extension) have updated row-1 headers
+    // Ensure existing tabs have non-empty row-1 headers matching schema length & id column
     const presentCollections = SYNCABLE_COLLECTIONS.filter((col) => existingTabs.has(SHEET_TABS[col]) && !missingCollections.includes(col));
     if (presentCollections.length > 0) {
       const headerParams = new URLSearchParams();
@@ -668,7 +711,7 @@ class GoogleSheetsService {
       const outdated = [];
       presentCollections.forEach((col, idx) => {
         const existingHeader = headerRes.valueRanges?.[idx]?.values?.[0] || [];
-        if (existingHeader.length < SHEET_COLUMNS[col].length) {
+        if (existingHeader.length < SHEET_COLUMNS[col].length || existingHeader[0] !== SHEET_COLUMNS[col][0]) {
           outdated.push(col);
         }
       });
@@ -679,13 +722,13 @@ class GoogleSheetsService {
     }
 
     // If our own schema upgrade was the only modification since lastKnownModifiedTime, advance the timestamp
-    // so syncManager does not misclassify the v3 header/tab migration as a remote device conflict.
+    // so syncManager does not misclassify header/tab provisioning as a remote device conflict.
     if (
       upgradedSchema &&
-      preUpgradeDriveMeta?.modifiedTime &&
-      preUpgradeDriveMeta.modifiedTime === manifest.lastKnownModifiedTime
+      preMeta?.modifiedTime &&
+      preMeta.modifiedTime === manifest.lastKnownModifiedTime
     ) {
-      const postUpgradeDriveMeta = await driveApi.getFileMetadata(manifest.spreadsheetId).catch(() => null);
+      const postUpgradeDriveMeta = await driveApi.getFileMetadata(manifest.spreadsheetId);
       if (postUpgradeDriveMeta?.modifiedTime) {
         manifest.lastKnownModifiedTime = postUpgradeDriveMeta.modifiedTime;
       }
@@ -731,7 +774,8 @@ class GoogleSheetsService {
   }
 
   /**
-   * Batch write entire collections cleanly (header + records) and clear leftover rows if shrunk.
+   * Batch write entire collections cleanly (header + records), verify write response,
+   * and clear strictly bounded leftover rows after write succeeds.
    */
   async batchWriteCollections(spreadsheetId, collectionRecordsMap, existingRowCounts = {}) {
     const clearRanges = [];
@@ -747,9 +791,22 @@ class GoogleSheetsService {
         values: rows,
       });
 
-      const prevCount = existingRowCounts[col] || 0;
+      const prevCount = Number(existingRowCounts[col] || 0);
       if (prevCount > rows.length) {
-        clearRanges.push(getTabRange(col, rows.length + 1, prevCount + 5));
+        clearRanges.push(getTabRange(col, rows.length + 1, prevCount));
+      }
+    }
+
+    if (valueData.length > 0) {
+      const writeRes = await sheetsFetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          valueInputOption: 'RAW',
+          data: valueData,
+        }),
+      });
+      if (!writeRes || (!Array.isArray(writeRes.responses) && writeRes.totalUpdatedRows === undefined)) {
+        throw new SheetsApiError('Google Sheets batch update returned an incomplete response.', 502, 'INCOMPLETE_WRITE');
       }
     }
 
@@ -757,16 +814,6 @@ class GoogleSheetsService {
       await sheetsFetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchClear`, {
         method: 'POST',
         body: JSON.stringify({ ranges: clearRanges }),
-      });
-    }
-
-    if (valueData.length > 0) {
-      await sheetsFetch(`${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`, {
-        method: 'POST',
-        body: JSON.stringify({
-          valueInputOption: 'RAW',
-          data: valueData,
-        }),
       });
     }
 
@@ -789,6 +836,19 @@ class GoogleSheetsService {
   }
 
   async appendRecord(spreadsheetId, collection, record) {
+    if (record?.id) {
+      const existingRow = await this.findRowNumberById(spreadsheetId, collection, record.id);
+      if (existingRow !== -1) {
+        const tab = SHEET_TABS[collection];
+        return sheetsFetch(
+          `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(`${tab}!A${existingRow}`)}?valueInputOption=RAW`,
+          {
+            method: 'PUT',
+            body: JSON.stringify({ values: [recordToRow(collection, record)] }),
+          }
+        );
+      }
+    }
     const tab = SHEET_TABS[collection];
     const lastCol = columnIndexToLetter((SHEET_COLUMNS[collection] || []).length || 26);
     return sheetsFetch(
